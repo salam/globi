@@ -5,9 +5,11 @@
 * "Copy as image" now appears in the globe's right-click menu
 * "Open Studio" works again when Studio opens on top of your page, including the scene list
 * Studio asks before closing if you have unsaved changes; discarding them brings back your original globe
+* Studio: markers can be dragged smoothly, right after opening
 * Studio: drag the orange handle on a selected arc up or down to change its height
 * Studio: zoom and position values now update live while you move the globe
 * Fixed several right-click menus opening at once after closing Studio
+* Labels and "visible markers" descriptions now match what you actually see on tilted planets like Earth
 * Community: deleted globes go to a recycle bin and can be restored for 30 days
 * Community: you now see a clear message if deleting or restoring a globe fails
 * Community: profile pictures, either uploaded or from Gravatar
