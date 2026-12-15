@@ -81,3 +81,6 @@ Not yet. A placeholder export contract exists for future integration.
 
 ## Is user HTML safe in callouts?
 The runtime sanitizes callout HTML to reduce XSS risk.
+
+## I deleted a globe in the community by mistake. Can I get it back?
+Yes, for 30 days. Open your profile, choose **Recycle Bin**, and press **Restore**. After 30 days the globe is removed for good.

@@ -1,8 +1,11 @@
 # Release Notes
 
-## Version 1.0.12 (Tue, Dec 15 20:10)
+## Version 1.0.11 (Tue, Dec 15 19:38)
 
-* "Copy as image" now appears in the globe's right-click menu
+* Fixed the viewer going blank when you pick another planet or moon while in map view
+* Map view now stays open when you switch planets, and shows the right surface for each one
+* The map/globe button now always matches the view you are looking at
+* "Copy as image" now appears in the globe's right-click menu (greyed out in map view)
 * "Open Studio" works again when Studio opens on top of your page, including the scene list
 * Studio asks before closing if you have unsaved changes; discarding them brings back your original globe
 * Studio: markers can be dragged smoothly, right after opening
@@ -13,12 +16,6 @@
 * Community: deleted globes go to a recycle bin and can be restored for 30 days
 * Community: you now see a clear message if deleting or restoring a globe fails
 * Community: profile pictures, either uploaded or from Gravatar
-
-## Version 1.0.11 (Tue, Dec 15 19:38)
-
-* Fixed the viewer going blank when you pick another planet or moon while in map view
-* Map view now stays open when you switch planets, and shows the right surface for each one
-* The map/globe button now always matches the view you are looking at
 
 ## Version 1.0.10 (Sun, Mar 16 07:00)
 
