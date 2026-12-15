@@ -848,6 +848,7 @@ export class GlobiViewerElement extends HTMLElement {
       this.#renderMarkerFilter(scene);
       this.#renderTimeFilter(scene);
       this.#syncCelestialSelection(scene.planet?.id);
+      this.#updateProjectionButton();
       this.#updateNavigationHud();
       this.#updateAttribution(scene);
       dispatchCustomEvent(this, 'sceneChange', scene);

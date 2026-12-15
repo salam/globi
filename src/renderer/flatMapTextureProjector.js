@@ -9,11 +9,12 @@
  *  - Immediate pass at low resolution (step 4, or 8 during drag)
  *  - Deferred refinement at step 1 in chunked rAF passes (~35ms each)
  *  - Refinement calls onRefine callback so the renderer can redraw vectors on top
- *  - Source texture pixels are read once and kept across view changes
+ *  - Source texture pixels are read once per texture and kept across view changes
  */
 
 export class FlatMapTextureProjector {
   #viewCache = new Map();
+  #texture = null; // BUG39c: image that #textureData was read from
   #textureData = null;
   #texW = 0;
   #texH = 0;
@@ -43,8 +44,11 @@ export class FlatMapTextureProjector {
     // BUG24: bail out if canvas has zero dimensions
     if (width <= 0 || height <= 0) return;
 
-    // Read source texture pixels once and keep them permanently
-    if (!this.#textureData) {
+    // Read source texture pixels once per texture; a new texture also makes
+    // every cached view stale
+    if (texture !== this.#texture) {
+      this.invalidate();
+      this.#texture = texture;
       const tc = new OffscreenCanvas(texture.width || 2048, texture.height || 1024);
       const tctx = tc.getContext('2d', { willReadFrequently: true });
       tctx.drawImage(texture, 0, 0);
@@ -188,6 +192,7 @@ export class FlatMapTextureProjector {
   destroy() {
     this.invalidate();
     this.#viewCache = null;
+    this.#texture = null;
     this.#textureData = null;
   }
 }

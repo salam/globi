@@ -128,3 +128,41 @@ test('controller – switching between flat projections', () => {
   controller.setProjection('equirectangular');
   assert.equal(controller.getProjection(), 'equirectangular');
 });
+
+// BUG39b – the map/globe toggle must be recorded in the scene, otherwise the next
+// unrelated scene edit carries the old projection and undoes the toggle.
+test('controller – switching body keeps the user-selected map view', () => {
+  const controller = new GlobeController({ renderer: new MockRenderer() });
+  controller.setProjection('azimuthalEquidistant');
+  controller.setPlanet({ id: 'venus' });
+  assert.equal(controller.getScene().planet.id, 'venus');
+  assert.equal(controller.getProjection(), 'azimuthalEquidistant');
+});
+
+test('controller – switching body keeps globe view when the scene started as a map', () => {
+  const controller = new GlobeController({ renderer: new MockRenderer() });
+  controller.setScene({ projection: 'equirectangular', markers: [] });
+  controller.setProjection('globe');
+  controller.setPlanet({ id: 'mars' });
+  assert.equal(controller.getProjection(), 'globe');
+});
+
+test('controller – an explicit scene projection overrides the toggled view', () => {
+  const controller = new GlobeController({ renderer: new MockRenderer() });
+  const scene = { projection: 'equirectangular', markers: [] };
+  controller.setScene(scene);
+  controller.setProjection('globe');
+  controller.setScene(scene);
+  assert.equal(controller.getProjection(), 'equirectangular');
+});
+
+test('controller – setProjection is reflected in the scene without a sceneChange', () => {
+  const controller = new GlobeController({ renderer: new MockRenderer() });
+  let changes = 0;
+  controller.on('sceneChange', () => { changes += 1; });
+  controller.setProjection('orthographic');
+  assert.equal(controller.getScene().projection, 'orthographic');
+  assert.equal(changes, 0);
+  controller.setProjection('not-a-projection');
+  assert.equal(controller.getScene().projection, 'orthographic');
+});

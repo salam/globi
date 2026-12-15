@@ -77,7 +77,11 @@ export class FlatMapRenderer {
     overlay.style.pointerEvents = 'none';
     this.#overlay = overlay;
 
-    container.style.position = 'relative';
+    // BUG39: the canvas needs a positioned parent, but overriding an already
+    // positioned container would collapse it once the globe canvas is hidden.
+    if (getComputedStyle(container).position === 'static') {
+      container.style.position = 'relative';
+    }
     container.appendChild(canvas);
     container.appendChild(overlay);
 
@@ -305,9 +309,12 @@ export class FlatMapRenderer {
     const url = paths.surface;
     if (!url || url === this.#loadedTextureUrl) return;
     this.#loadedTextureUrl = url;
+    // BUG39c: never show the previous body's surface while the new one loads
+    this.#textureImage = null;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (url !== this.#loadedTextureUrl) return; // body changed again meanwhile
       this.#textureImage = img;
       if (this.#textureProjector) this.#textureProjector.invalidate();
       this.#render();
