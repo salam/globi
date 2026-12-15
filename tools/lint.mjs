@@ -5,7 +5,7 @@ import path from 'node:path';
 
 const execFileAsync = promisify(execFile);
 const ROOT = process.cwd();
-const TARGET_DIRS = ['src', 'tests', 'editor', 'tools'];
+const TARGET_DIRS = ['src', 'tests', 'editor', 'tools', 'studio', 'globi.world', 'examples'];
 const fileList = [];
 
 async function walk(dir) {
