@@ -1,5 +1,11 @@
 # Release Notes
 
+## Version 1.0.11 (Tue, Dec 15 19:38)
+
+* Fixed the viewer going blank when you pick another planet or moon while in map view
+* Map view now stays open when you switch planets, and shows the right surface for each one
+* The map/globe button now always matches the view you are looking at
+
 ## Version 1.0.10 (Sun, Mar 16 07:00)
 
 * New scene graph panel lists all markers, arcs, paths, and regions in a collapsible tree

@@ -1,5 +1,5 @@
 import { Emitter } from '../utils/emitter.js';
-import { createEmptyScene, normalizeScene, validateScene } from './schema.js';
+import { createEmptyScene, normalizeScene, validateScene, VALID_PROJECTIONS } from './schema.js';
 import { assignAutoDotColors } from './markerColors.js';
 
 function updateCollection(scene, key, values) {
@@ -52,6 +52,15 @@ export class SceneStore {
     this.#scene = result.scene;
     this.#emitter.emit('sceneChange', this.getScene());
     return this.getScene();
+  }
+
+  /**
+   * Record which projection is being viewed. Does not emit sceneChange: the
+   * caller has already switched the view, and no scene content changed.
+   */
+  setProjection(projection) {
+    if (!VALID_PROJECTIONS.includes(projection)) return;
+    this.#scene = { ...this.#scene, projection };
   }
 
   setPlanet(planetConfig = {}) {

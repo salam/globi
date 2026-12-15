@@ -86,6 +86,10 @@ export class GlobeController {
   setProjection(name) {
     const prev = this.#activeRenderer;
     this.#projection = name;
+    // BUG39b: keep the scene in step, otherwise the next scene change (e.g. another
+    // body) still carries the old projection and switches the view back
+    this.#store.setProjection(name);
+    this.#scene = this.#store.getScene();
 
     if (name === 'globe') {
       if (this.#container && typeof this.#globeRenderer.resize === 'function') {
