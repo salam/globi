@@ -1,0 +1,7 @@
+# Allow cross-origin access so Studio can be loaded from embedded globi viewers
+# on third-party hosts via dynamic import().
+<IfModule mod_headers.c>
+    Header set Access-Control-Allow-Origin "*"
+    Header set Access-Control-Allow-Methods "GET, OPTIONS"
+    Header set Access-Control-Allow-Headers "Content-Type"
+</IfModule>

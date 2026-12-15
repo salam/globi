@@ -41,19 +41,29 @@ function downloadText(text, filename, mimeType = 'text/plain') {
  * overlay DOM is ready.
  */
 export async function boot() {
+  // Set when running inside StudioOverlay, null when standalone
+  const overlay = window.__studioOverlay ?? null;
+
+  // Aborted when the overlay closes: the viewer, document and window outlive
+  // the session, so their listeners have to be removed.
+  const session = new AbortController();
+  const { signal } = session;
+  if (overlay) overlay.onClose = () => session.abort();
+
   // Wait for the <globi-viewer> custom element to be defined so viewer
   // methods (getCameraState, setScene, etc.) are available.
   await customElements.whenDefined('globi-viewer');
 
-  const viewer = document.getElementById('viewer');
+  // Embedders choose their own ids, so ask the overlay for its viewer
+  const viewer = overlay?.viewer ?? document.getElementById('viewer');
   const studioEl = document.getElementById('studio') || document.querySelector('.studio');
   const viewportEl = document.getElementById('viewport');
 
   const EMPTY_SCENE = { version: 1, markers: [], arcs: [], paths: [], regions: [], animations: [], cameraAnimation: [], filters: [], dataSources: [] };
 
-  // Load scene from sessionStorage or create empty
+  // Load scene from sessionStorage, else from the overlay's viewer, or create empty
   const transferred = await readScene();
-  let scene = transferred || EMPTY_SCENE;
+  let scene = transferred || overlay?.viewer.exportScene?.() || EMPTY_SCENE;
 
   // Extract embedded camera state (set by viewer on Open Studio)
   const _initialCameraState = scene._cameraState || null;
@@ -61,13 +71,18 @@ export async function boot() {
 
   let isDirty = false;
 
+  function setDirty(value) {
+    isDirty = value;
+    if (overlay) overlay.isDirty = value;
+  }
+
   if (typeof window !== 'undefined') {
     window.addEventListener('beforeunload', (e) => {
       if (isDirty) {
         e.preventDefault();
         e.returnValue = '';
       }
-    });
+    }, { signal });
   }
 
   // State
@@ -203,7 +218,7 @@ export async function boot() {
 
   function pushScene(newScene) {
     scene = newScene;
-    isDirty = true;
+    setDirty(true);
     undoRedo.push(scene);
     if (viewer.setScene) viewer.setScene(scene);
     updateUI();
@@ -414,9 +429,9 @@ export async function boot() {
       _ptrCaptured = true;
       e.stopPropagation();
     } else if (activeName === 'select') {
-      // For select tool: capture when starting a marker drag
+      // For select tool: capture when starting a marker or arc height drag
       const hit = viewer.hitTest(e.clientX, e.clientY);
-      if (hit && hit.kind === 'marker') {
+      if (hit?.kind === 'marker' || selectTool.isOnArcHandle(e.clientX, e.clientY)) {
         viewportEl.setPointerCapture(e.pointerId);
         _ptrCaptured = true;
         e.stopPropagation();
@@ -469,7 +484,7 @@ export async function boot() {
       const arc = (scene.arcs || []).find(a => a.id === state.selectedIds[0]);
       if (arc) showArcHandle(arc.id);
     }
-  });
+  }, { signal });
 
   // --- Legend marker selection ---
   viewer.addEventListener('markerClick', (e) => {
@@ -481,7 +496,7 @@ export async function boot() {
       const sgState = editorStore.getState();
       if (!sgState.sceneGraphPinned) sceneGraph.autoShow();
     }
-  });
+  }, { signal });
 
   // --- Keyboard shortcuts ---
   document.addEventListener('keydown', (e) => {
@@ -536,7 +551,7 @@ export async function boot() {
       const tool = { path: pathTool, region: regionTool, draw: drawTool }[toolManager.activeName];
       if (tool?.finish) tool.finish();
     }
-  });
+  }, { signal });
 
   // --- Menu action handler ---
   function handleMenuAction(action, payload) {
@@ -585,13 +600,13 @@ export async function boot() {
         a.download = 'globi-scene.json';
         a.click();
         URL.revokeObjectURL(url);
-        isDirty = false;
+        setDirty(false);
         break;
       }
       case 'exportJSON': {
         const json = JSON.stringify(scene, null, 2);
         downloadText(json, 'globi-scene.json', 'application/json');
-        isDirty = false;
+        setDirty(false);
         break;
       }
       case 'exportGeoJSON': {
@@ -801,7 +816,7 @@ export async function boot() {
           window.__studioOverlay.close();
         } else if (isDirty) {
           if (confirm('You have unsaved changes. Close anyway?')) {
-            isDirty = false;
+            setDirty(false);
             window.close();
           }
         } else {
@@ -886,7 +901,8 @@ export async function boot() {
   }
 }
 
-// Auto-boot when running standalone (studio/index.html has #studio in DOM)
-if (document.getElementById('studio')) {
+// Auto-boot when running standalone (studio/index.html has #studio in DOM).
+// StudioOverlay calls boot() itself.
+if (document.getElementById('studio') && !window.__studioOverlay) {
   boot();
 }
