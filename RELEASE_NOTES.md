@@ -13,6 +13,8 @@
 * Studio: zoom and position values now update live while you move the globe
 * Fixed several right-click menus opening at once after closing Studio
 * Labels and "visible markers" descriptions now match what you actually see on tilted planets like Earth
+* Homepage: the demo globes also stay visible when you switch planets in map view
+* Homepage: all seven languages are fully translated again, with the sponsor links kept
 * Community: deleted globes go to a recycle bin and can be restored for 30 days
 * Community: you now see a clear message if deleting or restoring a globe fails
 * Community: profile pictures, either uploaded or from Gravatar

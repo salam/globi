@@ -66,12 +66,17 @@ Path: { id, name, points: [{lat, lon}], color, strokeWidth, dashPattern, animati
 Arc: { id, name, start: {lat, lon}, end: {lat, lon}, color, maxAltitude, animationTime }
 Region: { id, name, geojson: {type: "Polygon", coordinates}, capColor, sideColor, altitude }
 
+## Pricing
+
+Globi is completely free and open-source under the MIT license. No API keys, no usage limits, no vendor lock-in. If you find Globi useful and would like to support its development, consider sponsoring via GitHub Sponsors: https://github.com/sponsors/salam
+
 ## Links
 
 - Homepage: https://globi.world
 - npm: https://www.npmjs.com/package/globi-viewer
 - CDN: https://unpkg.com/globi-viewer/dist/globi.min.js
 - GitHub: https://github.com/salam/globi
+- Sponsor: https://github.com/sponsors/salam
 - Editor: https://globi.world/editor/
 - Examples: https://globi.world/examples/
 - License: MIT
