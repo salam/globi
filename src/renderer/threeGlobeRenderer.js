@@ -39,6 +39,7 @@ import { GeoLabelManager } from './geoLabelManager.js';
 import { getSunLightVector } from '../math/solar.js';
 import { clampLatitude, normalizeLongitude } from '../math/sphereProjection.js';
 import { latLonToCartesian, cartesianToLatLon } from '../math/geo.js';
+import { latLonToWorld } from './globePlacement.js';
 import { clusterMarkers } from '../scene/schema.js';
 import { getThemePalette } from './themePalette.js';
 
@@ -553,7 +554,7 @@ export class ThreeGlobeRenderer {
             const markerData = this.#markerManager.getMarkerMap()?.get(id);
             if (markerData && this.#container) {
               const marker = markerData.marker;
-              const anchorPos = this.#worldToClient(markerData.object.position);
+              const anchorPos = this.#worldToClient(markerData.object.getWorldPosition(new Vector3()));
               const event = new CustomEvent('calloutClick', {
                 bubbles: true,
                 detail: { kind: 'marker', id, entity: marker, anchor: anchorPos },
@@ -684,7 +685,7 @@ export class ThreeGlobeRenderer {
       const markerId = target?.userData?.markerId;
       const markerData = this.#markerManager.getMarkerMap()?.get(markerId);
       if (markerData) {
-        const anchorPos = this.#worldToClient((target ?? hit.object).position);
+        const anchorPos = this.#worldToClient((target ?? hit.object).getWorldPosition(new Vector3()));
         return {
           kind: 'marker',
           id: markerId,
@@ -739,7 +740,7 @@ export class ThreeGlobeRenderer {
     if (!id) return null;
     const markerData = this.#markerManager.getMarkerMap()?.get(id);
     if (!markerData) return null;
-    const anchorPos = this.#worldToClient(markerData.object.position);
+    const anchorPos = this.#worldToClient(markerData.object.getWorldPosition(new Vector3()));
     return { kind: 'marker', id, entity: markerData.marker, anchor: anchorPos };
   }
 
@@ -854,26 +855,16 @@ export class ThreeGlobeRenderer {
   }
 
   projectPointToClient(point) {
-    if (!this.#camera || !this.#webglRenderer) {
+    if (!this.#camera || !this.#webglRenderer || !this.#globeGroup) {
       return null;
     }
 
-    const cart = latLonToCartesian(point.lat ?? 0, point.lon ?? 0, 1, point.alt ?? 0);
-    const worldPos = new Vector3(cart.x, cart.y, cart.z);
-
-    // Apply globe group rotation
-    if (this.#globeGroup) {
-      worldPos.applyQuaternion(this.#globeGroup.quaternion);
-    }
-
-    return this.#worldToClient(worldPos);
+    return this.#worldToClient(latLonToWorld(point, this.#globeGroup));
   }
 
   isPointOccluded(lat, lon) {
     if (!this.#camera || !this.#globeGroup) return false;
-    const cart = latLonToCartesian(lat, lon, 1, 0);
-    const worldPos = new Vector3(cart.x, cart.y, cart.z);
-    worldPos.applyQuaternion(this.#globeGroup.quaternion);
+    const worldPos = latLonToWorld({ lat, lon }, this.#globeGroup);
     const camPos = this.#camera.position;
     // Dot product: positive = front-facing, zero/negative = back-facing (occluded)
     return worldPos.dot(camPos) <= 0;
@@ -1399,7 +1390,7 @@ export class ThreeGlobeRenderer {
           const markerData = this.#markerManager.getMarkerMap()?.get(id);
           if (markerData && this.#container) {
             const marker = markerData.marker;
-            const anchorPos = this.#worldToClient(markerData.object.position);
+            const anchorPos = this.#worldToClient(markerData.object.getWorldPosition(new Vector3()));
             const event = new CustomEvent('calloutClick', {
               bubbles: true,
               detail: { kind: 'marker', id, entity: marker, anchor: anchorPos },
@@ -1498,7 +1489,8 @@ export class ThreeGlobeRenderer {
       const key = `${cp.x.toFixed(4)},${cp.y.toFixed(4)},${cp.z.toFixed(4)},${gq.x.toFixed(4)},${gq.y.toFixed(4)},${gq.z.toFixed(4)},${gq.w.toFixed(4)}`;
       if (key !== this.#lastCameraJson) {
         this.#lastCameraJson = key;
-        this.#calloutManager.updateVisibility(cp.clone(), gq);
+        // Includes the planet's tilt, unlike the globe group's own rotation
+        this.#calloutManager.updateVisibility(cp.clone(), this.#globeGroup.getWorldQuaternion(this.#reusableQuat));
         // Cull leader lines for callouts that fall outside the container
         const el = this.#webglRenderer?.domElement;
         if (el && this.#globeGroup) {
