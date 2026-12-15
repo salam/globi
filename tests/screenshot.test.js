@@ -33,6 +33,27 @@ describe('context menu — Copy as image item', () => {
   });
 });
 
+// BUG35b: the map view cannot capture an image, so the item did nothing there
+describe('Copy as image in map view', () => {
+  it('is disabled with a hint when the current view cannot be captured', () => {
+    const items = buildMenuItems({ entityAtPoint: null, latLon: { lat: 0, lon: 0 }, canCapture: false });
+    const item = items.find((i) => i.action === 'copyAsImage');
+    assert.equal(item.disabled, true);
+    assert.equal(item.hint, 'Globe view only');
+  });
+
+  it('is enabled by default', () => {
+    const items = buildMenuItems({ entityAtPoint: null, latLon: { lat: 0, lon: 0 } });
+    assert.ok(!items.find((i) => i.action === 'copyAsImage').disabled);
+  });
+
+  it('follows what the active renderer supports', () => {
+    const base = { init() {}, renderScene() {}, destroy() {} };
+    assert.equal(new GlobeController({ renderer: base }).canCaptureScreenshot(), false);
+    assert.equal(new GlobeController({ renderer: { ...base, captureScreenshot() {} } }).canCaptureScreenshot(), true);
+  });
+});
+
 describe('GlobeController.captureScreenshot delegation', () => {
   it('delegates to active renderer captureScreenshot', async () => {
     const fakeBlob = new Blob(['test'], { type: 'image/png' });
