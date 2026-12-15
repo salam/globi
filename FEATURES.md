@@ -283,15 +283,15 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 
 ## Soft-Delete / Recycle Bin
 
-- [ ] Add `deletedAt` field to scenes collection (PocketBase migration)
-- [ ] Update list/view rules to exclude soft-deleted scenes from public queries
-- [ ] Custom endpoint `POST /api/scenes/{id}/trash` — author soft-deletes a scene
-- [ ] Custom endpoint `POST /api/scenes/{id}/restore` — author restores a trashed scene
-- [ ] Custom endpoint `GET /api/scenes/trash` — list authenticated user's trashed scenes
-- [ ] Cron job to permanently purge scenes trashed more than 30 days ago
-- [ ] Delete button on Detail page (owner only, with confirmation)
-- [ ] Trash page listing deleted scenes with restore and permanent-delete actions
-- [ ] Navigation link to trash from Profile page
+- [x] Add `deletedAt` field to scenes collection (PocketBase migration)
+- [x] Update list/view rules to exclude soft-deleted scenes from public queries
+- [x] Custom endpoint `POST /api/scenes/{id}/trash` — author soft-deletes a scene
+- [x] Custom endpoint `POST /api/scenes/{id}/restore` — author restores a trashed scene
+- [x] Custom endpoint `GET /api/scenes/trash` — list authenticated user's trashed scenes
+- [x] Cron job to permanently purge scenes trashed more than 30 days ago
+- [x] Delete button on Detail page (owner only, with confirmation)
+- [x] Trash page listing deleted scenes with restore and permanent-delete actions
+- [x] Navigation link to trash from Profile page
 
 ## Remaining Gaps
 

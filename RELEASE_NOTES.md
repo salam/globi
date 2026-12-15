@@ -1,5 +1,17 @@
 # Release Notes
 
+## Version 1.0.12 (Tue, Dec 15 20:10)
+
+* "Copy as image" now appears in the globe's right-click menu
+* "Open Studio" works again when Studio opens on top of your page, including the scene list
+* Studio asks before closing if you have unsaved changes; discarding them brings back your original globe
+* Studio: drag the orange handle on a selected arc up or down to change its height
+* Studio: zoom and position values now update live while you move the globe
+* Fixed several right-click menus opening at once after closing Studio
+* Community: deleted globes go to a recycle bin and can be restored for 30 days
+* Community: you now see a clear message if deleting or restoring a globe fails
+* Community: profile pictures, either uploaded or from Gravatar
+
 ## Version 1.0.11 (Tue, Dec 15 19:38)
 
 * Fixed the viewer going blank when you pick another planet or moon while in map view
