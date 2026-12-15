@@ -344,6 +344,7 @@ export async function boot() {
     region: regionTool,
     draw: drawTool,
   });
+  toolManager.setActive(editorStore.getState().activeTool);
 
   // --- Wire EditorStore changes to UI ---
   editorStore.on('change', (state) => {
@@ -428,6 +429,7 @@ export async function boot() {
       viewportEl.setPointerCapture(e.pointerId);
       _ptrCaptured = true;
       e.stopPropagation();
+      e.preventDefault();
     } else if (activeName === 'select') {
       // For select tool: capture when starting a marker or arc height drag
       const hit = viewer.hitTest(e.clientX, e.clientY);
@@ -435,6 +437,8 @@ export async function boot() {
         viewportEl.setPointerCapture(e.pointerId);
         _ptrCaptured = true;
         e.stopPropagation();
+        // The viewer no longer sees this event, so stop the browser's own drag here
+        e.preventDefault();
       }
     }
 

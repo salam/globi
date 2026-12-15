@@ -81,6 +81,29 @@ describe('Studio app inside the overlay', () => {
     overlay.close();
   });
 
+  // BUG42b: no tool was active until the first state change, and the browser's
+  // own mouse drag cut Studio's drags short
+  it('lets a marker be dragged right after opening (BUG42b)', async () => {
+    const viewer = setupViewer('viewer');
+    viewer.setScene(SCENE);
+    viewer.hitTest = () => ({ kind: 'marker', id: 'm1' });
+    viewer.screenToLatLon = () => ({ lat: 10, lon: 20 });
+    const overlay = await openStudio(viewer);
+    const viewport = document.getElementById('viewport');
+    viewport.setPointerCapture = () => {};
+    const fire = (type) => {
+      const event = new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+      Object.defineProperty(event, 'pointerId', { value: 1 });
+      viewer.dispatchEvent(event);
+      return event;
+    };
+    assert.ok(fire('pointerdown').defaultPrevented);
+    fire('pointermove');
+    const [marker] = viewer.exportScene().markers;
+    assert.deepEqual([marker.lat, marker.lon], [10, 20]);
+    overlay.close();
+  });
+
   // BUG36c: the cached app.js module does not run its auto-boot a second time
   it('boots once per open when reopened (BUG36c)', async () => {
     const viewer = setupViewer('viewer');
