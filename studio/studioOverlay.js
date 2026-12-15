@@ -12,20 +12,48 @@ export class StudioOverlay {
     this._overlayEl = null;
     this._styleLink = null;
     this._isDirty = false;
+    this._originalView = null;
+
+    // Set by the single-file bundle, which brings its own CSS and app
+    this._cssInjected = false;
+    this._appBundled = false;
+
+    /** Called after closing, so the app can drop its event listeners. */
+    this.onClose = null;
   }
+
+  get viewer() { return this._viewer; }
 
   get isDirty() { return this._isDirty; }
   set isDirty(v) { this._isDirty = !!v; }
 
+  // Moving the viewer in the DOM recreates its controller with an empty scene,
+  // so scene and camera have to be carried over by hand.
+  _captureView() {
+    return {
+      scene: this._viewer.exportScene?.(),
+      camera: this._viewer.getCameraState?.(),
+    };
+  }
+
+  _restoreView({ scene, camera }) {
+    if (scene) this._viewer.setScene?.(scene);
+    if (camera) {
+      this._viewer.flyTo?.({ lat: camera.centerLat, lon: camera.centerLon }, { zoom: camera.zoom });
+    }
+  }
+
   async open() {
-    if (this._overlayEl) return;
+    // Also covers "Open Studio" chosen from the viewer inside Studio
+    if (this._overlayEl || window.__studioOverlay) return;
 
     // Remember original DOM position
     this._originalParent = this._viewer.parentElement;
     this._originalNextSibling = this._viewer.nextSibling;
+    this._originalView = this._captureView();
 
     // Inject Studio CSS if not already present
-    if (!document.querySelector('link[href*="studio/styles.css"], link[href*="styles.css"][data-studio]')) {
+    if (!this._cssInjected && !document.querySelector('link[href*="studio/styles.css"], link[href*="styles.css"][data-studio]')) {
       this._styleLink = document.createElement('link');
       this._styleLink.rel = 'stylesheet';
       this._styleLink.href = this._studioBase + 'styles.css';
@@ -55,6 +83,11 @@ export class StudioOverlay {
     toolStrip.className = 'tool-strip';
     main.appendChild(toolStrip);
 
+    const sceneGraphDock = document.createElement('div');
+    sceneGraphDock.id = 'scene-graph-dock';
+    sceneGraphDock.className = 'scene-graph-dock';
+    main.appendChild(sceneGraphDock);
+
     const viewport = document.createElement('div');
     viewport.id = 'viewport';
     viewport.className = 'viewport';
@@ -74,20 +107,22 @@ export class StudioOverlay {
 
     this._overlayEl.appendChild(studio);
 
-    // Ensure viewer has id="viewer" for app.js getElementById('viewer')
-    if (!this._viewer.id) this._viewer.id = 'viewer';
-
     // Reparent viewer into viewport
     viewport.appendChild(this._viewer);
 
     document.body.appendChild(this._overlayEl);
+    this._restoreView(this._originalView);
 
-    // Global ref for closeStudio action in app.js
+    // Global ref for app.js: viewer lookup, unsaved state and closeStudio action
     window.__studioOverlay = this;
 
-    // Boot Studio app
+    if (this._appBundled) return;
+
+    // Boot Studio app. Called explicitly because the module is cached, so its
+    // top-level code would not run again when Studio is reopened.
     try {
-      await import(this._studioBase + 'app.js');
+      const { boot } = await import(this._studioBase + 'app.js');
+      await boot();
     } catch (err) {
       console.warn('Studio app boot failed:', err.message);
     }
@@ -100,6 +135,12 @@ export class StudioOverlay {
       return;
     }
 
+    // Keep the edited scene, unless the user just chose to discard it
+    const view = this._isDirty ? this._originalView : this._captureView();
+
+    this.onClose?.();
+    this.onClose = null;
+
     // Restore viewer to original DOM position
     if (this._originalParent) {
       if (this._originalNextSibling) {
@@ -107,6 +148,7 @@ export class StudioOverlay {
       } else {
         this._originalParent.appendChild(this._viewer);
       }
+      this._restoreView(view);
     }
 
     // Remove injected CSS
@@ -117,6 +159,7 @@ export class StudioOverlay {
 
     this._overlayEl.remove();
     this._overlayEl = null;
+    this._isDirty = false;
     window.__studioOverlay = null;
   }
 }

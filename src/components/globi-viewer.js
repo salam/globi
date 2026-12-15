@@ -1934,7 +1934,9 @@ export class GlobiViewerElement extends HTMLElement {
           try {
             const blob = await this.captureScreenshot();
             this.#downloadBlob(blob, 'globi-screenshot.png');
-          } catch (__) { /* silently fail */ }
+          } catch (err) {
+            console.warn('[globi] Copy as image failed:', err);
+          }
         }
         break;
       }
@@ -1972,7 +1974,7 @@ export class GlobiViewerElement extends HTMLElement {
         const json = JSON.stringify(sceneWithCamera);
         try {
           sessionStorage.setItem('globi-studio-scene', json);
-        } catch (_) { /* quota exceeded — Studio will start empty */ }
+        } catch (_) { /* quota exceeded — the overlay reads the scene from this viewer */ }
 
         // Try loading Studio: single-file bundle first, then multi-file, then new tab
         let opened = false;

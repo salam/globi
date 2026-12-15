@@ -75,4 +75,63 @@ describe('StudioOverlay', () => {
     overlay.close();
     assert.ok(!document.querySelector('link[data-studio]'), 'CSS link should be removed on close');
   });
+
+  // BUG36b: SceneGraph boots on #scene-graph-dock, which index.html places
+  // between the tool strip and the viewport.
+  it('creates the scene graph dock between tool strip and viewport (BUG36b)', async () => {
+    const overlay = new StudioOverlay(document.getElementById('viewer'));
+    await overlay.open();
+    const dock = document.querySelector('.studio-overlay #scene-graph-dock');
+    assert.ok(dock, 'scene graph dock should exist');
+    assert.equal(dock.className, 'scene-graph-dock');
+    assert.equal(dock.previousElementSibling.id, 'tool-strip');
+    assert.equal(dock.nextElementSibling.id, 'viewport');
+    overlay.close();
+  });
+
+  // BUG36c: the single-file bundle brings its own CSS and app.
+  it('skips the CSS link when _cssInjected is set (BUG36c)', async () => {
+    const overlay = new StudioOverlay(document.getElementById('viewer'));
+    overlay._cssInjected = true;
+    await overlay.open();
+    assert.ok(!document.querySelector('link[data-studio]'));
+    overlay.close();
+  });
+
+  // BUG36c
+  it('skips importing app.js when _appBundled is set (BUG36c)', async () => {
+    const warn = console.warn;
+    const warnings = [];
+    console.warn = (...args) => warnings.push(args.join(' '));
+    try {
+      // A studioBase without app.js: attempting the import logs a warning
+      const overlay = new StudioOverlay(document.getElementById('viewer'), { studioBase: '/missing/' });
+      overlay._appBundled = true;
+      await overlay.open();
+      overlay.close();
+    } finally {
+      console.warn = warn;
+    }
+    assert.deepEqual(warnings, []);
+  });
+
+  // BUG36c: "Open Studio" is also in the context menu of the viewer inside Studio
+  it('does not stack a second overlay while one is open (BUG36c)', async () => {
+    const viewer = document.getElementById('viewer');
+    const first = new StudioOverlay(viewer);
+    await first.open();
+    await new StudioOverlay(viewer).open();
+    assert.equal(document.querySelectorAll('.studio-overlay').length, 1);
+    assert.equal(window.__studioOverlay, first);
+    first.close();
+  });
+
+  // BUG36d: a discarded session must not leave the overlay dirty
+  it('resets isDirty after a confirmed close (BUG36d)', async () => {
+    const overlay = new StudioOverlay(document.getElementById('viewer'));
+    await overlay.open();
+    overlay.isDirty = true;
+    overlay.close();
+    assert.equal(overlay.isDirty, false);
+  });
 });

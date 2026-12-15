@@ -191,4 +191,43 @@ describe('PropertiesPanel', () => {
     assert.ok(cmSelect, 'calloutMode should be a select');
     assert.equal(cmSelect.value, 'hover');
   });
+
+  // BUG42: app.js calls updateCameraDisplay() on every camera move
+  it('updates the live camera values in place and uses them when clicked', () => {
+    const el = document.getElementById('props');
+    let camera = { zoom: 1, centerLat: 0, centerLon: 0 };
+    const changes = [];
+    const panel = new PropertiesPanel(el, {
+      scene: { planet: { id: 'earth' } },
+      selectedIds: [],
+      locale: 'en',
+      getCamera: () => camera,
+      onChange: (_type, _id, field, value) => { changes.push([field, value]); },
+    });
+    panel.render();
+    const zoomInput = el.querySelector('[data-field="initialZoom"]');
+
+    camera = { zoom: 2.5, centerLat: 47.4, centerLon: 8.5 };
+    panel.updateCameraDisplay(camera);
+
+    assert.ok(el.textContent.includes('2.50'));
+    assert.ok(el.textContent.includes('47.4, 8.5'));
+    assert.equal(el.querySelector('[data-field="initialZoom"]'), zoomInput, 'inputs must not be rebuilt while typing');
+    [...el.querySelectorAll('span')].find((n) => n.textContent === '2.50').click();
+    assert.deepEqual(changes, [['initialZoom', 2.5]]);
+  });
+
+  it('ignores camera updates while an entity is selected', () => {
+    const el = document.getElementById('props');
+    const panel = new PropertiesPanel(el, {
+      scene: { markers: [{ id: 'm1', lat: 0, lon: 0 }] },
+      selectedIds: [],
+      locale: 'en',
+      getCamera: () => ({ zoom: 1, centerLat: 0, centerLon: 0 }),
+      onChange: () => {},
+    });
+    panel.render();
+    panel.update({ selectedIds: ['m1'] });
+    assert.doesNotThrow(() => panel.updateCameraDisplay({ zoom: 2, centerLat: 1, centerLon: 1 }));
+  });
 });

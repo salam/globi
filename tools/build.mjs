@@ -31,7 +31,7 @@ const sharedOpts = {
   target: ['es2022'],
 };
 
-// Each entry: { name, stdin | entryPoints, outName }
+// Each entry: { name, stdin | entryPoints, loader? }
 const entries = [
   {
     name: 'globi',
@@ -48,6 +48,11 @@ const entries = [
   {
     name: 'studio',
     entryPoints: [resolve(ROOT, 'studio/app.js')],
+  },
+  {
+    name: 'globi-studio',
+    entryPoints: [resolve(ROOT, 'studio/studioBundle.js')],
+    loader: { '.css': 'text' },
   },
 ];
 
@@ -66,6 +71,7 @@ async function run() {
     const opts = entry.stdin
       ? { ...sharedOpts, stdin: entry.stdin }
       : { ...sharedOpts, entryPoints: entry.entryPoints };
+    if (entry.loader) opts.loader = entry.loader;
 
     // Non-minified build (for debugging)
     await build({

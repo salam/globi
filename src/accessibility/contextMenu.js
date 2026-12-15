@@ -74,6 +74,7 @@ export function buildMenuItems({ entityAtPoint, latLon }) {
   });
   items.push({ label: 'Copy LLMs.txt', action: 'copyLlmsTxt' });
   items.push({ label: 'Copy coordinates', action: 'copyCoordinates', data: latLon });
+  items.push({ label: 'Copy as image', action: 'copyAsImage' });
   items.push({ type: 'separator', label: '' });
   items.push({ label: 'Open Studio', action: 'openStudio' });
 
@@ -92,6 +93,7 @@ export class ContextMenu {
   #onAction;
   #longPressTimer = null;
   #longPressPos = null;
+  #listeners = new AbortController();
 
   constructor({ shadowRoot, stage, viewStateQuery, controller, onAction }) {
     this.#shadowRoot = shadowRoot;
@@ -100,11 +102,13 @@ export class ContextMenu {
     this.#controller = controller;
     this.#onAction = onAction;
 
-    this.#stage.addEventListener('contextmenu', (e) => this.#onContextMenu(e));
-    this.#stage.addEventListener('touchstart', (e) => this.#onTouchStart(e), { passive: true });
-    this.#stage.addEventListener('touchmove', () => this.#cancelLongPress());
-    this.#stage.addEventListener('touchend', () => this.#cancelLongPress());
-    this.#stage.addEventListener('touchcancel', () => this.#cancelLongPress());
+    // The stage outlives this menu, so destroy() has to remove these again
+    const { signal } = this.#listeners;
+    this.#stage.addEventListener('contextmenu', (e) => this.#onContextMenu(e), { signal });
+    this.#stage.addEventListener('touchstart', (e) => this.#onTouchStart(e), { passive: true, signal });
+    this.#stage.addEventListener('touchmove', () => this.#cancelLongPress(), { signal });
+    this.#stage.addEventListener('touchend', () => this.#cancelLongPress(), { signal });
+    this.#stage.addEventListener('touchcancel', () => this.#cancelLongPress(), { signal });
   }
 
   #onContextMenu(event) {
@@ -321,6 +325,7 @@ export class ContextMenu {
   }
 
   destroy() {
+    this.#listeners.abort();
     this.close();
   }
 }

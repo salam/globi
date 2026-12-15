@@ -248,3 +248,6 @@ assets/textures/titan/
 
 .GIT_NEXT_COMMIT_MESSAGE.md
 _site
+
+# Community platform is its own git repository
+globi-community/
