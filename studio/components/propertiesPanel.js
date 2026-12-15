@@ -12,6 +12,12 @@ export class PropertiesPanel {
     this.render();
   }
 
+  /** Refresh the live camera values without rebuilding the panel. */
+  updateCameraDisplay({ zoom, centerLat, centerLon }) {
+    if (this._zoomLink) this._zoomLink.textContent = zoom.toFixed(2);
+    if (this._posLink) this._posLink.textContent = `${centerLat.toFixed(1)}, ${centerLon.toFixed(1)}`;
+  }
+
   render() {
     const { scene, selectedIds, locale, onChange } = this._opts;
 
@@ -19,6 +25,8 @@ export class PropertiesPanel {
     const scrollTop = this._container.scrollTop;
 
     // Clear
+    this._zoomLink = null;
+    this._posLink = null;
     while (this._container.firstChild) {
       this._container.removeChild(this._container.firstChild);
     }
@@ -92,9 +100,10 @@ export class PropertiesPanel {
         zoomLink.textContent = cam.zoom.toFixed(2);
         zoomLink.title = 'Click to set as initial zoom';
         zoomLink.addEventListener('click', () => {
-          onChange('scene', '__scene__', 'initialZoom', parseFloat(cam.zoom.toFixed(2)));
+          onChange('scene', '__scene__', 'initialZoom', parseFloat(getCamera().zoom.toFixed(2)));
         });
         zoomRow.appendChild(zoomLink);
+        this._zoomLink = zoomLink;
         this._container.appendChild(zoomRow);
       }
     }
@@ -119,10 +128,12 @@ export class PropertiesPanel {
         posLink.textContent = `${cam.centerLat.toFixed(1)}, ${cam.centerLon.toFixed(1)}`;
         posLink.title = 'Click to set as initial focus';
         posLink.addEventListener('click', () => {
-          onChange('scene', '__scene__', 'initialLat', parseFloat(cam.centerLat.toFixed(2)));
-          onChange('scene', '__scene__', 'initialLon', parseFloat(cam.centerLon.toFixed(2)));
+          const { centerLat, centerLon } = getCamera();
+          onChange('scene', '__scene__', 'initialLat', parseFloat(centerLat.toFixed(2)));
+          onChange('scene', '__scene__', 'initialLon', parseFloat(centerLon.toFixed(2)));
         });
         posRow.appendChild(posLink);
+        this._posLink = posLink;
         this._container.appendChild(posRow);
       }
     }
