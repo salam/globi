@@ -238,8 +238,13 @@ export class GlobeController {
     }
   }
 
+  /** False in map view, which cannot be captured as an image. */
+  canCaptureScreenshot() {
+    return typeof this.#activeRenderer.captureScreenshot === 'function';
+  }
+
   captureScreenshot(options) {
-    if (typeof this.#activeRenderer.captureScreenshot === 'function') {
+    if (this.canCaptureScreenshot()) {
       return this.#activeRenderer.captureScreenshot(options);
     }
     return Promise.reject(new Error('captureScreenshot not supported by active renderer'));

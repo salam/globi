@@ -12,7 +12,7 @@ const LONG_PRESS_MS = 500;
  * Build the list of menu items based on what's under the cursor.
  * Pure function — used by tests and by the DOM renderer.
  */
-export function buildMenuItems({ entityAtPoint, latLon }) {
+export function buildMenuItems({ entityAtPoint, latLon, canCapture = true }) {
   const items = [];
 
   // Context-specific items
@@ -74,7 +74,12 @@ export function buildMenuItems({ entityAtPoint, latLon }) {
   });
   items.push({ label: 'Copy LLMs.txt', action: 'copyLlmsTxt' });
   items.push({ label: 'Copy coordinates', action: 'copyCoordinates', data: latLon });
-  items.push({ label: 'Copy as image', action: 'copyAsImage' });
+  items.push({
+    label: 'Copy as image',
+    action: 'copyAsImage',
+    disabled: !canCapture,
+    hint: canCapture ? undefined : 'Globe view only',
+  });
   items.push({ type: 'separator', label: '' });
   items.push({ label: 'Open Studio', action: 'openStudio' });
 
@@ -138,7 +143,8 @@ export class ContextMenu {
 
   #show(x, y, context) {
     this.close();
-    const items = buildMenuItems(context);
+    const canCapture = this.#controller?.canCaptureScreenshot?.() ?? true;
+    const items = buildMenuItems({ ...context, canCapture });
     this.#menuEl = this.#renderMenu(items, x, y);
     this.#shadowRoot.appendChild(this.#menuEl);
 
