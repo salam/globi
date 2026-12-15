@@ -1,6 +1,6 @@
 import { createEmptyScene } from '../scene/schema.js';
+import { CAPITALS } from './capitals.js';
 
-const REST_COUNTRIES_URL = 'https://restcountries.com/v3.1/all?fields=name,capital,capitalInfo,cca3,region,subregion,latlng,unMember';
 const NATURAL_EARTH_CONTINENTS_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_geography_regions_polys.geojson';
 const NATURAL_EARTH_MARINE_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_geography_marine_polys.geojson';
 const NATURAL_EARTH_LAND_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson';
@@ -9,7 +9,7 @@ const ISS_POSITIONS_URL = 'https://api.wheretheiss.at/v1/satellites/25544/positi
 const COUNTRIES_GEOJSON_URL = 'https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson';
 const EARTH_LOW_RES_TEXTURE_URL = '/assets/textures/earth/land_ocean_ice_2048.png';
 
-const DS_REST_COUNTRIES = Object.freeze({ id: 'rest-countries', name: 'REST Countries API', shortName: 'RC', url: 'https://restcountries.com/', license: 'Open Source', description: 'Open REST API providing data on 250+ countries — capitals, coordinates, UN/NATO membership, and more' });
+const DS_WIKIDATA_CAPITALS = Object.freeze({ id: 'wikidata-capitals', name: 'Wikidata', shortName: 'WD', url: 'https://www.wikidata.org/', license: 'CC0', description: 'Free knowledge base — capitals, coordinates, and UN membership (December 2026)' });
 const DS_NATURAL_EARTH = Object.freeze({ id: 'natural-earth', name: 'Natural Earth', shortName: 'NE', url: 'https://www.naturalearthdata.com/', license: 'Public Domain', description: 'Free vector and raster map data at 1:10m, 1:50m, and 1:110m scales, built by volunteers and supported by NACIS' });
 const DS_WHERETHEISS = Object.freeze({ id: 'wheretheiss', name: 'Where the ISS at?', shortName: 'ISS', url: 'https://wheretheiss.at/', description: 'Real-time ISS position, altitude, and velocity via REST API — operated by Linzig, LLC' });
 const DS_GEO_COUNTRIES = Object.freeze({ id: 'geo-countries', name: 'Geo Countries', shortName: 'GC', url: 'https://github.com/datasets/geo-countries', license: 'ODC PDDL', description: 'GeoJSON country boundary polygons derived from Natural Earth via the Datasets project (Open Knowledge Foundation)' });
@@ -81,7 +81,7 @@ const EXAMPLE_DEFINITIONS = Object.freeze([
   {
     id: EXAMPLE_IDS.ALL_CAPITALS,
     label: '1) All Capitals',
-    description: 'Loads world capital markers from REST Countries.',
+    description: 'Loads world capital markers with UN and NATO filters.',
   },
   {
     id: EXAMPLE_IDS.CONTINENTS_AND_SEAS,
@@ -172,27 +172,7 @@ function toLocalizedText(value) {
   return { en: '' };
 }
 
-function normalizeCapitalMarker(country = {}, index = 0, sourceId = '') {
-  const capitalName = Array.isArray(country.capital) ? country.capital[0] : '';
-  const capitalLatLng = Array.isArray(country.capitalInfo?.latlng)
-    ? country.capitalInfo.latlng
-    : Array.isArray(country.latlng)
-      ? country.latlng
-      : [];
-
-  if (typeof capitalName !== 'string' || capitalName.length === 0 || capitalLatLng.length < 2) {
-    return null;
-  }
-
-  const lat = Number(capitalLatLng[0]);
-  const lon = Number(capitalLatLng[1]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return null;
-  }
-
-  const countryName = country.name?.common ?? country.cca3 ?? `Country ${index + 1}`;
-  const cca3 = typeof country.cca3 === 'string' ? country.cca3 : '';
-  const isUn = country.unMember === true;
+function createCapitalMarker([cca3, countryName, capitalName, lat, lon, isUn], sourceId) {
   const isNato = NATO_MEMBERS.has(cca3);
 
   let category = 'capital';
@@ -203,7 +183,7 @@ function normalizeCapitalMarker(country = {}, index = 0, sourceId = '') {
 
   const tagSuffix = tags.length > 0 ? ` (${tags.join(', ')})` : '';
   return {
-    id: `cap-${String(country.cca3 ?? index).toLowerCase()}`,
+    id: `cap-${cca3.toLowerCase()}`,
     name: toLocalizedText(capitalName),
     description: toLocalizedText(`${countryName} capital${tagSuffix}`),
     lat,
@@ -629,14 +609,8 @@ export function listExampleDefinitions() {
 export async function loadAllCapitalsExample(options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const locale = options.locale ?? 'en';
-  const [countries, landmassRegions] = await Promise.all([
-    safeFetchJson(fetchImpl, REST_COUNTRIES_URL),
-    loadLandmassRegions(fetchImpl, 'natural-earth'),
-  ]);
-
-  const markers = (Array.isArray(countries) ? countries : [])
-    .map((c, i) => normalizeCapitalMarker(c, i, 'rest-countries'))
-    .filter(Boolean);
+  const landmassRegions = await loadLandmassRegions(fetchImpl, 'natural-earth');
+  const markers = CAPITALS.map((row) => createCapitalMarker(row, DS_WIKIDATA_CAPITALS.id));
 
   return {
     ...createEmptyScene(locale),
@@ -647,9 +621,7 @@ export async function loadAllCapitalsExample(options = {}) {
     arcs: [],
     regions: landmassRegions,
     animations: [],
-    camera: markers.length > 0
-      ? { lat: markers[0].lat, lon: markers[0].lon }
-      : undefined,
+    camera: { lat: 6.13, lon: 1.22 }, // West Africa, central to most capitals
     filters: [
       {
         id: 'membership',
@@ -661,7 +633,7 @@ export async function loadAllCapitalsExample(options = {}) {
         ],
       },
     ],
-    dataSources: [DS_REST_COUNTRIES, DS_NATURAL_EARTH],
+    dataSources: [DS_WIKIDATA_CAPITALS, DS_NATURAL_EARTH],
   };
 }
 
