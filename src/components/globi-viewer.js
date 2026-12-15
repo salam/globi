@@ -1934,7 +1934,9 @@ export class GlobiViewerElement extends HTMLElement {
           try {
             const blob = await this.captureScreenshot();
             this.#downloadBlob(blob, 'globi-screenshot.png');
-          } catch (__) { /* silently fail */ }
+          } catch (err) {
+            console.warn('[globi] Copy as image failed:', err);
+          }
         }
         break;
       }

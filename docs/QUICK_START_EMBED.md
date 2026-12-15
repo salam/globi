@@ -194,6 +194,7 @@ Right-click (or long-press on mobile, Shift+F10 on keyboard) anywhere on the vie
 
 - Export (GeoJSON, JSON, OBJ) for visible or full scene
 - Copy coordinates, view description, or LLMs.txt
+- Copy the 3D globe as an image (saved as a file if the browser blocks image copying)
 - Drop a new marker at the clicked point
 - Inspect a marker or region under the cursor
 
