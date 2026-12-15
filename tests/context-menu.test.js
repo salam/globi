@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMenuItems } from '../src/accessibility/contextMenu.js';
+import { JSDOM } from 'jsdom';
+import { buildMenuItems, ContextMenu } from '../src/accessibility/contextMenu.js';
 
 describe('buildMenuItems', () => {
   it('returns base items when no entity at point', () => {
@@ -40,5 +41,39 @@ describe('buildMenuItems', () => {
     const items = buildMenuItems({ entityAtPoint: null, latLon: { lat: 0, lon: 0 } });
     const descItems = items.filter((i) => i.label.startsWith('Copy description'));
     assert.ok(descItems.length >= 1);
+  });
+});
+
+// BUG43: the stage outlives the menu when the viewer is moved in the page
+describe('ContextMenu.destroy', () => {
+  it('stops reacting to right-clicks', () => {
+    const dom = new JSDOM('<div id="root"><div id="stage"></div></div>');
+    const previousDocument = globalThis.document;
+    const previousWindow = globalThis.window;
+    const previousAbortController = globalThis.AbortController;
+    globalThis.document = dom.window.document;
+    globalThis.window = dom.window;
+    // jsdom only accepts its own signals
+    globalThis.AbortController = dom.window.AbortController;
+    try {
+      const shadowRoot = document.getElementById('root');
+      const stage = document.getElementById('stage');
+      const options = {
+        shadowRoot,
+        stage,
+        viewStateQuery: { getEntityAtPoint: () => null },
+        controller: { screenToLatLon: () => ({ lat: 0, lon: 0 }) },
+        onAction: () => {},
+      };
+      new ContextMenu(options).destroy();
+      const active = new ContextMenu(options);
+      stage.dispatchEvent(new dom.window.MouseEvent('contextmenu', { bubbles: true }));
+      assert.equal(shadowRoot.querySelectorAll('.globi-context-menu').length, 1);
+      active.destroy();
+    } finally {
+      globalThis.document = previousDocument;
+      globalThis.window = previousWindow;
+      globalThis.AbortController = previousAbortController;
+    }
   });
 });
