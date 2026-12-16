@@ -709,6 +709,8 @@ function dispatchCustomEvent(target, type, detail) {
   }));
 }
 
+const DEFAULT_FLAT_PROJECTION = 'azimuthalEquidistant';
+
 export class GlobiViewerElement extends HTMLElement {
   static get observedAttributes() {
     return ['language', 'planet', 'theme', 'inspect-mode', 'projection', 'loading'];
@@ -730,6 +732,7 @@ export class GlobiViewerElement extends HTMLElement {
   #legendButton;
   #inspectButton;
   #projectionButton;
+  #flatProjection = DEFAULT_FLAT_PROJECTION; // where the button leads to from the globe
   #themeToggleButton;
   #viewerUi = resolveViewerUiConfig();
   #celestialPresets = listCelestialPresets();
@@ -818,7 +821,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#projectionButton.addEventListener('click', () => {
       if (!this.#controller) return;
       const current = this.#controller.getProjection();
-      this.setProjection(current === 'globe' ? 'azimuthalEquidistant' : 'globe');
+      this.setProjection(current === 'globe' ? this.#flatProjection : 'globe');
     });
 
     this.#themeToggleButton.addEventListener('click', () => {
@@ -1000,7 +1003,7 @@ export class GlobiViewerElement extends HTMLElement {
       } catch (_) { /* invalid JSON — ignore */ }
     } else if (before?.scene.live) {
       // A live map goes on when the viewer is put back into the page
-      this.setScene(before.scene);
+      this.setScene(before.scene, { keepView: true });
       this.flyTo({ lat: before.camera.centerLat, lon: before.camera.centerLon }, { zoom: before.camera.zoom });
     }
 
@@ -1121,7 +1124,9 @@ export class GlobiViewerElement extends HTMLElement {
 
   #updateProjectionButton() {
     if (!this.#projectionButton || !this.#controller) return;
-    const isGlobe = this.#controller.getProjection() === 'globe';
+    const projection = this.#controller.getProjection();
+    const isGlobe = projection === 'globe';
+    if (!isGlobe) this.#flatProjection = projection;
     // Use the same icon-injection approach as #setControlButtonLabel – content
     // is our own static SVG markup from CONTROL_ICONS, not user input.
     const iconSvg = isGlobe ? CONTROL_ICONS.projection : CONTROL_ICONS.globe;
@@ -2164,13 +2169,23 @@ export class GlobiViewerElement extends HTMLElement {
     }
   }
 
-  setScene(scene) {
+  /**
+   * Shows a map.
+   *
+   * @param {object} scene
+   * @param {object} [options]
+   * @param {boolean} [options.keepView] - for changes of the map on show: leaves the camera
+   *   alone, and the flat map that the button leads to
+   * @returns {object} the scene as stored
+   */
+  setScene(scene, { keepView = false } = {}) {
     this.#sceneLoadedFired = false;
     const result = this.#controller.setScene(scene);
+    if (!keepView && result.projection === 'globe') this.#flatProjection = DEFAULT_FLAT_PROJECTION; // BUG104
     this.#syncCelestialSelection(result.planet?.id);
     this.#updateHudTint(scene);
     // Apply initial camera position if provided
-    const { lat, lon, zoom } = scene.camera ?? {};
+    const { lat, lon, zoom } = (!keepView && scene.camera) || {};
     const hasPlace = Number.isFinite(lat) && Number.isFinite(lon);
     const hasZoom = Number.isFinite(zoom);
     if (hasPlace || hasZoom) {

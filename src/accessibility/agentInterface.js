@@ -56,7 +56,7 @@ export function createAgentAPI({ viewer, viewStateQuery, describer, llmsTxt, con
    */
   function editList(collection, id, change, newId = id) {
     const scene = viewer.exportScene();
-    viewer.setScene({ ...scene, [collection]: change(scene[collection]) });
+    viewer.setScene({ ...scene, [collection]: change(scene[collection]) }, { keepView: true });
     const entity = viewer.exportScene()[collection].find((entry) => entry.id === String(newId)) ?? null;
     onEdit({ collection, id: String(id), entity });
   }

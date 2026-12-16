@@ -8,6 +8,7 @@
 * The space station no longer takes the wrong way around the planet when it crosses the date line
 * A map now opens at the zoom you set for its start (`camera.zoom`), not only at the right place
 * What you filter or search for now stays when you switch between the globe and map view
+* A map that opens as a flat map now comes back in the same shape when you switch to the globe and back
 * On phones, the search, the filter menu and all buttons at the top are now within reach, in several lines
 * Studio: a map with a starting view no longer jumps back to it whenever you change something
 * Marker labels can now wait until you need them: set to "hover" they show when you point at the marker, set to "click" when you click it. On phones and tablets, a tap opens both. This works on the globe and in map view

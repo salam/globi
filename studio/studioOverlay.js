@@ -37,7 +37,7 @@ export class StudioOverlay {
   }
 
   _restoreView({ scene, camera }) {
-    if (scene) this._viewer.setScene?.(scene);
+    if (scene) this._viewer.setScene?.(scene, { keepView: true });
     if (camera) {
       this._viewer.flyTo?.({ lat: camera.centerLat, lon: camera.centerLon }, { zoom: camera.zoom });
     }

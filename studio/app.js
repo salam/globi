@@ -225,8 +225,7 @@ export async function boot() {
 
   // BUG100: the starting view is for opening a map, an edit leaves the view alone
   function showEdited() {
-    const { camera, ...withoutView } = scene;
-    viewer.setScene?.(withoutView);
+    viewer.setScene?.(scene, { keepView: true });
   }
 
   let closeProblems = null;
@@ -976,7 +975,7 @@ export async function boot() {
   }
 
   // Initial render — custom element is already defined (awaited at boot start)
-  if (viewer?.setScene) viewer.setScene(scene);
+  if (viewer?.setScene) viewer.setScene(scene, { keepView: Boolean(overlay) });
   // Restore camera: prefer transferred state, fall back to scene initial fields
   const camLat = _initialCameraState?.centerLat ?? scene.initialLat;
   const camLon = _initialCameraState?.centerLon ?? scene.initialLon;
