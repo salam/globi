@@ -64,7 +64,7 @@ Yes, one. While a map with `"live": "iss"` is open, each visitor's browser asks 
 For `dot` markers, colors are auto-assigned from a 10-color color-blind-safe palette. After 10, the system uses shade variants of those colors.
 
 ## Can I use the sun position as the globe light source?
-Yes. In the Example Playground, enable `Use sun position for sphere lighting`. This switches from the fixed light to sun-position-based lighting (`planet.lightingMode: "sun"`). Where it is night on Earth, the globe is dark and shows the lights of the cities.
+Yes. In the Example Playground, enable `Use sun position for sphere lighting`. This switches from the fixed light to sun-position-based lighting (`planet.lightingMode: "sun"`). Where it is night on Earth, the globe is dark and shows the lights of the cities. Maps with their own picture of the Earth (`textureUri`), and the ready-made examples, have no night side.
 
 ## Why do the Ukraine and carrier examples avoid live tactical positions?
 Those presets intentionally stay non-tactical and context-oriented. Public military telemetry is often restricted, delayed, or unreliable, and the examples are designed for general visualization rather than operational tracking.
