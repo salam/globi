@@ -350,8 +350,7 @@ export class FlatMapRenderer {
     return (side / (Math.PI * 2)) * this.#zoom;
   }
 
-  #pixelToProjection(px, py) {
-    const scale = this.#getScale();
+  #pixelToProjection(px, py, scale = this.#getScale()) {
     const cx = this.#canvas ? this.#canvas.width / 2 : 0;
     const cy = this.#canvas ? this.#canvas.height / 2 : 0;
     return {
@@ -524,6 +523,8 @@ export class FlatMapRenderer {
       ctx.save();
       ctx.filter = 'grayscale(1) brightness(1.4)';
     }
+    // The picture is sharpened over several frames, and the zoom may change meanwhile
+    const scale = this.#getScale();
     this.#textureProjector.project(
       ctx,
       this.#textureImage,
@@ -534,7 +535,7 @@ export class FlatMapRenderer {
       width,
       height,
       (x, y) => this.#projectionToPixel(x, y),
-      (px, py) => this.#pixelToProjection(px, py),
+      (px, py) => this.#pixelToProjection(px, py, scale),
       this.#lowRes,
       () => this.#render(),
     );

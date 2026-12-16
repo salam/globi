@@ -36,6 +36,9 @@ Yes. Use animations with keyframes and `loop: true/false`.
 ## How do I turn and zoom the globe?
 Drag to turn it. To zoom, pinch with two fingers on a trackpad or touchscreen, or scroll with a mouse wheel or trackpad. It works the same in map view.
 
+## Why does the page scroll when I swipe on the globe on my phone?
+So you don't get stuck on the globe while reading. Swipe sideways to turn it, or use two fingers to move it in any direction. In full screen, one finger is enough.
+
 ## Is keyboard control supported?
 Yes. Arrow keys move the view, and `+` / `-` zoom.
 

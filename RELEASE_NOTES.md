@@ -4,7 +4,8 @@
 
 * Pinch with two fingers on your trackpad to zoom the globe smoothly, also in Safari
 * Pinch to zoom now works on phones, tablets and other touchscreens
-* On touchscreens, swiping on the globe now always moves the globe and no longer scrolls the page
+* On phones, you can scroll past a globe in a page: one finger up or down scrolls the page, one finger sideways turns the globe, and two fingers move and zoom it
+* In full screen, or when the page has nothing to scroll, one finger turns the globe in every direction
 * Dragging next to the globe now turns it in the direction you drag
 * Map view: dragging next to the map no longer makes the view get stuck
 * Map view: zooming is smoother and uses less memory

@@ -151,7 +151,8 @@ world.addEventListener('markerClick', (event) => {
 - Drag: rotate/pan view
 - Mouse wheel, or two-finger swipe up/down on a trackpad: zoom
 - Pinch on a trackpad or touchscreen: zoom
-- Touchscreen: one finger rotates/pans. Swiping on the globe does not scroll the page, so leave some space around it on phones
+- Touchscreen, when the globe is part of a longer page: one finger up/down scrolls the page, one finger sideways turns the globe, two fingers move it in any direction
+- Touchscreen, in full screen or on a page with nothing to scroll: one finger turns the globe in any direction
 - Arrow keys: move view
 - `+` / `-`: zoom
 - Fullscreen button: enter/exit fullscreen

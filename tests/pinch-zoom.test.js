@@ -3,6 +3,8 @@
 import { beforeEach, afterEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { globe, mountViewer } from './helpers/mountViewer.js';
+import { FlatMapRenderer } from '../src/renderer/flatMapRenderer.js';
+import { FlatMapTextureProjector } from '../src/renderer/flatMapTextureProjector.js';
 import { ThreeGlobeRenderer } from '../src/renderer/threeGlobeRenderer.js';
 import { pinchFrame, wheelPinchFactor } from '../src/components/pinchZoom.js';
 import { greatCircleDistanceDegrees } from '../src/math/geo.js';
@@ -558,6 +560,171 @@ describe('flat map', () => {
   });
 });
 
-it('keeps the browser from scrolling or zooming the page on the globe', () => {
-  assert.match(viewer.shadowRoot.querySelector('style').textContent, /\.stage \{[^}]*touch-action: none;/);
+it('finishes sharpening the flat map picture at the zoom it started with', () => {
+  const { project } = FlatMapTextureProjector.prototype;
+  let toProjection;
+  FlatMapTextureProjector.prototype.project = (...args) => { toProjection = args[9]; };
+  const renderer = new FlatMapRenderer();
+  try {
+    renderer.init(document.createElement('div'), { textureImage: { width: 2, height: 1 } });
+    renderer.renderScene({ markers: [], arcs: [], paths: [], regions: [] });
+    const before = toProjection(0, 0);
+    renderer.zoomBy(1); // drawn on the next frame, while the sharpening goes on
+    assert.deepEqual(toProjection(0, 0), before);
+  } finally {
+    FlatMapTextureProjector.prototype.project = project;
+    renderer.destroy();
+  }
+});
+
+describe('a globe inside a page that scrolls', () => {
+  const page = window.document.scrollingElement ?? window.document.documentElement;
+  const size = (element, scrollHeight, clientHeight) => Object.defineProperties(element, {
+    scrollHeight: { value: scrollHeight, configurable: true },
+    clientHeight: { value: clientHeight, configurable: true },
+  });
+  const root = document.documentElement;
+  const touchEvent = (type, fingers) => fire(type, { touches: Array(fingers).fill({ clientX: 400, clientY: 300 }) });
+  const taken = (type, fingers) => touchEvent(type, fingers).defaultPrevented;
+  /** Put a finger down and report whether the globe keeps it from scrolling the page. */
+  function keepsFinger() {
+    touch('down', 1, 400, 300);
+    assert.equal(taken('touchstart', 1), false, 'labels would get no click');
+    const kept = taken('touchmove', 1);
+    touch('cancel', 1, 400, 300);
+    return kept;
+  }
+
+  beforeEach(() => size(page, 3000, 600));
+  afterEach(() => {
+    size(page, 600, 600);
+    size(document.body, 600, 600);
+    for (const { style } of [root, document.body]) style.overflowY = '';
+    delete document.fullscreenElement;
+  });
+
+  it('lets the browser scroll up and down, but not zoom the page', () => {
+    assert.match(viewer.shadowRoot.querySelector('style').textContent, /\.stage \{[^}]*touch-action: pan-y;/);
+  });
+
+  it('leaves one finger to the page and takes two', () => {
+    assert.equal(keepsFinger(), false);
+    touch('down', 1, 350, 300);
+    touch('down', 2, 450, 300);
+    assert.equal(taken('touchstart', 2), true);
+    assert.equal(taken('touchmove', 2), true);
+    touch('up', 2, 450, 300);
+    assert.equal(taken('touchmove', 1), true, 'the finger that stays');
+    touch('up', 1, 350, 300);
+    assert.equal(keepsFinger(), false, 'the next finger');
+  });
+
+  it('takes one finger when nothing can scroll', () => {
+    size(page, 600, 600);
+    assert.equal(keepsFinger(), true);
+    size(page, 3000, 600);
+    document.body.style.overflowY = 'hidden';
+    assert.equal(keepsFinger(), true);
+  });
+
+  it('knows when the body scrolls instead of the page', () => {
+    size(page, 600, 600);
+    size(document.body, 3000, 600);
+    for (const style of ['hidden', 'auto']) {
+      root.style.overflowY = style;
+      document.body.style.overflowY = 'auto';
+      assert.equal(keepsFinger(), false, `html ${style}`);
+    }
+  });
+
+  it('only looks at the overflow of the body if the page sets none', () => {
+    root.style.overflowY = 'scroll';
+    document.body.style.overflowY = 'hidden';
+    assert.equal(keepsFinger(), false);
+  });
+
+  it('takes one finger in full screen', () => {
+    Object.defineProperty(document, 'fullscreenElement', { value: viewer, configurable: true });
+    assert.equal(keepsFinger(), true);
+  });
+
+  it('takes one finger where a box around the globe never scrolls, as in Studio', () => {
+    const { getComputedStyle: original } = globalThis;
+    // jsdom does not know touch-action
+    globalThis.getComputedStyle = (node) => (node === document.body.firstElementChild
+      ? { overflowY: 'hidden', touchAction: 'none' } : original(node));
+    const box = document.createElement('div');
+    document.body.prepend(box);
+    box.append(viewer);
+    try {
+      assert.equal(keepsFinger(), true);
+    } finally {
+      globalThis.getComputedStyle = original;
+      box.replaceWith(viewer);
+    }
+  });
+
+  it('notices a scrolling box around the globe', () => {
+    size(page, 600, 600);
+    const box = document.createElement('div');
+    box.style.overflowY = 'auto';
+    size(box, 2000, 500);
+    document.body.append(box);
+    box.append(viewer);
+    assert.equal(keepsFinger(), false);
+    box.style.overflowY = 'visible';
+    assert.equal(keepsFinger(), true);
+    box.replaceWith(viewer);
+  });
+
+  it('does not move or stop anything when the finger scrolls the page', () => {
+    const { requestAnimationFrame: request, cancelAnimationFrame: cancel } = globalThis;
+    const stopped = [];
+    globalThis.requestAnimationFrame = () => 7;
+    globalThis.cancelAnimationFrame = (id) => stopped.push(id);
+    try {
+      viewer.flyTo({ lat: 40, lon: 60 }, { zoom: 2, durationMs: 1000 });
+      const before = viewer.getCameraState();
+      const { pause, resume } = calls;
+      touch('down', 1, 400, 300);
+      touch('move', 1, 403, 285);
+      touch('move', 1, 410, 150); // a busy page starts to scroll late
+      touch('cancel', 1, 410, 150);
+      assert.deepEqual(viewer.getCameraState(), before);
+      assert.deepEqual([calls.startDrag, calls.pause - pause, calls.resume - resume], [0, 0, 0]);
+      assert.deepEqual(stopped, []);
+      assert.equal(taps, 0);
+
+      touch('down', 1, 400, 300);
+      touch('up', 1, 400, 300);
+      assert.equal(taps, 1);
+      assert.deepEqual(stopped, [7], 'a tap stops the flight');
+    } finally {
+      Object.assign(globalThis, { requestAnimationFrame: request, cancelAnimationFrame: cancel });
+    }
+  });
+
+  it('turns the globe with one finger sideways, and keeps that when the touch is cancelled', () => {
+    touch('down', 1, 400, 300);
+    touch('move', 1, 412, 302);
+    assert.equal(taken('touchmove', 1), true);
+    const place = under(412, 302);
+    touch('move', 1, 500, 350);
+    assertUnder(500, 350, place);
+    touch('cancel', 1, 500, 350);
+    assertUnder(500, 350, place);
+    assertBalanced();
+    assert.equal(taps, 0);
+  });
+
+  it('becomes a pinch when a second finger lands', () => {
+    touch('down', 1, 350, 300);
+    touch('down', 2, 450, 300);
+    touch('move', 2, 550, 300);
+    near(zoom(), 2);
+    touch('up', 1, 350, 300);
+    touch('up', 2, 550, 300);
+    assertBalanced();
+    assert.equal(taps, 0);
+  });
 });

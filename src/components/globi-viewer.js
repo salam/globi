@@ -3,6 +3,7 @@ import { getCelestialPreset, listCelestialPresets, resolvePlanetConfig } from '.
 import { shownEntities } from '../scene/visibility.js';
 import { mergeViewerUiConfig, resolveViewerUiConfig, VIEWER_CONTROL_STYLE_ICON } from '../scene/viewerUi.js';
 import { interpolateCameraState, interpolateZoomArc, shortestLongitudeDelta } from './cameraTween.js';
+import { canPageScroll } from './pageScroll.js';
 import { pinchFrame, wheelPinchFactor } from './pinchZoom.js';
 
 import { greatCircleDistanceDegrees } from '../math/geo.js';
@@ -81,7 +82,7 @@ const TEMPLATE = `
     .stage {
       position: absolute;
       inset: 0;
-      touch-action: none;
+      touch-action: pan-y; /* and see #onTouch */
     }
 
     .controls {
@@ -725,6 +726,7 @@ export class GlobiViewerElement extends HTMLElement {
   // One drag lasts from the first pointer down to the last one up
   #drag = {
     active: false,
+    undecided: false, // a finger that may be about to scroll the page
     x: 0,
     y: 0,
     distance: 0,
@@ -834,6 +836,9 @@ export class GlobiViewerElement extends HTMLElement {
     this.#stage.addEventListener('pointerup', (event) => this.#onPointerUp(event));
     this.#stage.addEventListener('pointercancel', (event) => this.#onPointerUp(event));
     this.#stage.addEventListener('wheel', (event) => this.#onWheel(event), { passive: false });
+    for (const type of ['touchstart', 'touchmove']) {
+      this.#stage.addEventListener(type, (event) => this.#onTouch(event), { passive: false });
+    }
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
       this.#stage.addEventListener(type, (event) => this.#onSafariGesture(event), { passive: false });
     }
@@ -987,6 +992,7 @@ export class GlobiViewerElement extends HTMLElement {
     // The browser won't report the end of touches that were going on
     this.#pointers.clear();
     this.#drag.active = false;
+    this.#drag.undecided = false;
     this.#gestureStartZoom = null;
     this.#attributionManager.dispose();
 
@@ -1726,25 +1732,43 @@ export class GlobiViewerElement extends HTMLElement {
 
   #onPointerDown(event) {
     event.preventDefault();
-    this.#stopFocusAnimation();
     // Only further fingers join the pointers already down
     if (event.pointerType !== 'touch' || event.isPrimary) {
       this.#pointers.clear();
       this.#gestureStartZoom = null; // in case Safari never reported its end
     }
     this.#pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const isPinch = this.#pointers.size > 1;
+    // A pinch is never a click, however little the fingers move
+    this.#drag.travel = isPinch ? Infinity : 0;
 
+    this.#grab();
+    this.#drag.undecided = event.pointerType === 'touch' && !isPinch && !this.#drag.active && canPageScroll(this);
+    if (!this.#drag.undecided) this.#startDrag();
+    this.#stage.setPointerCapture?.(event.pointerId);
+  }
+
+  /** From here on the pointers move the globe. */
+  #startDrag() {
+    this.#stopFocusAnimation();
+    this.#drag.undecided = false;
     if (!this.#drag.active) {
       this.#drag.active = true;
       this.#controller.startDrag();
     }
     this.#controller.pauseIdleRotation();
-    // A pinch is never a click, however little the fingers move
-    this.#drag.travel = this.#pointers.size > 1 ? Infinity : 0;
     this.#grab();
-
-    this.#stage.setPointerCapture?.(event.pointerId);
     this.#stage.style.cursor = 'grabbing';
+  }
+
+  /**
+   * Keep the browser from scrolling the page. One finger up or down is left to
+   * a page that can scroll, so readers get past the globe; sideways it turns
+   * the globe (touch-action: pan-y). Two fingers always belong to the globe.
+   */
+  #onTouch(event) {
+    // Not the first touchstart: without it, labels would get no click
+    if (event.touches.length > 1 || (event.type === 'touchmove' && !this.#drag.undecided)) event.preventDefault();
   }
 
   /** Take hold of the globe where the pointer, or the middle of two fingers, is now. */
@@ -1768,6 +1792,16 @@ export class GlobiViewerElement extends HTMLElement {
     pointer.y = event.clientY;
 
     const { x, y, distance } = pinchFrame([...this.#pointers.values()]);
+    if (this.#drag.undecided) {
+      // Up or down, the browser takes the finger to scroll (pointercancel), on a
+      // busy page only after a while. Sideways, it turns the globe.
+      const dx = Math.abs(x - this.#drag.x);
+      const dy = Math.abs(y - this.#drag.y);
+      const moved = Math.hypot(dx, dy);
+      this.#drag.travel = Math.max(this.#drag.travel, moved);
+      if (moved > 10 && dx > dy) this.#startDrag();
+      return;
+    }
     const lastDistance = this.#drag.distance;
     this.#dragTo(x, y);
     if (distance !== lastDistance) {
@@ -1856,15 +1890,19 @@ export class GlobiViewerElement extends HTMLElement {
       this.#grab();
       return;
     }
-    this.#drag.active = false;
+    if (this.#drag.active) {
+      this.#drag.active = false;
+      this.#controller.endDrag();
+      this.#controller.resumeIdleRotation();
+    }
+    this.#drag.undecided = false;
     this.#drag.grabLatLon = null;
     this.#drag.wasOffDisk = false;
     this.#stage.style.cursor = '';
-    this.#controller.endDrag();
-    this.#controller.resumeIdleRotation();
 
     const isClick = event.type !== 'pointercancel' && this.#drag.travel < 6;
     if (isClick) {
+      this.#stopFocusAnimation();
       const hit = this.inspectAt(event.clientX, event.clientY);
       if (hit || this.#inspectMode) return;
     }
