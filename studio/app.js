@@ -558,6 +558,25 @@ export async function boot() {
     }, { signal });
   }
 
+  // --- Items added, changed or removed from outside Studio ---
+  // BUG39f: "Drop marker here" and window.globi calls. Not `sceneChange`: pages with
+  // live data replace the whole scene again and again, which would undo the user's work.
+  viewer.addEventListener('sceneEdit', (e) => {
+    const { scene: loaded, collection, id, entity } = e.detail;
+    if (loaded) {
+      pushScene(loaded);
+      return;
+    }
+    const list = scene[collection] ?? [];
+    const isListed = list.some((entry) => entry.id === id);
+    if (!entity && !isListed) return;
+    let next;
+    if (!entity) next = list.filter((entry) => entry.id !== id);
+    else if (isListed) next = list.map((entry) => (entry.id === id ? entity : entry));
+    else next = [...list, entity];
+    pushScene({ ...scene, [collection]: next });
+  }, { signal });
+
   // --- Legend marker selection ---
   viewer.addEventListener('markerClick', (e) => {
     const marker = e.detail;
