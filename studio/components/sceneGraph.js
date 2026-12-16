@@ -469,8 +469,10 @@ export class SceneGraph {
   }
 
   setPinned(pinned) {
+    const unpinned = this._pinned && !pinned;
     this._pinned = pinned;
     if (pinned) this.show();
+    else if (unpinned && !this._hovered) this.hide(); // else it closes when the mouse leaves
   }
 
   createResizeHandle() {

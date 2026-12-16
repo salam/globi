@@ -70,6 +70,9 @@ body { background: #0d0d1a; color: #ccc; font-family: -apple-system, BlinkMacSys
   padding: 8px 0;
   gap: 2px;
   flex-shrink: 0;
+  /* Above the scene list, which slides out from behind; below the menus (100) */
+  position: relative;
+  z-index: 50;
 }
 .tool-btn {
   width: 36px;
@@ -115,10 +118,12 @@ body { background: #0d0d1a; color: #ccc; font-family: -apple-system, BlinkMacSys
   flex-direction: column;
   flex-shrink: 0;
   overflow: hidden;
-  transition: margin-left 0.2s ease;
+  visibility: hidden; /* closed: its right edge is still under the tool strip */
+  transition: margin-left 0.2s ease, visibility 0.2s;
 }
 .scene-graph-dock.open {
   margin-left: 0;
+  visibility: visible;
 }
 .scene-graph-dock.hidden { display: none; }
 
