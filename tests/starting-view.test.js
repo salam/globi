@@ -33,6 +33,23 @@ test('without a usable starting zoom the zoom stays as it was', (t) => {
   }
 });
 
-test('a zoom without a place moves nothing', (t) => {
-  assert.deepEqual(open(t, { camera: { zoom: 2.2 } }, 1.4), [0, 0, 1.4]);
+test('a zoom without a place zooms where the map is', (t) => {
+  assert.deepEqual(open(t, { camera: { zoom: 2.2 } }, 1.4), [0, 0, 2.2]);
+  assert.deepEqual(open(t, { projection: 'equirectangular', camera: { zoom: 2.2 } }, 1.4), [0, 0, 2.2]);
+  assert.deepEqual(open(t, { camera: {} }, 1.4), [0, 0, 1.4]);
+});
+
+// The Example Playground flies to a new pin this way
+test('a zoom in the options of a flight is for the globe, as without a duration', (t) => {
+  for (const [projection, expected] of [['globe', 1.1], ['equirectangular', 1.9]]) {
+    for (const durationMs of [0, 900]) {
+      const viewer = mountViewer();
+      t.after(() => viewer.remove());
+      viewer.setScene({ version: 1, planet: PLANET, projection, markers: [] });
+      viewer.flyTo({ lat: 0, lon: 0, zoom: 1.9 }, { zoom: 1.9 });
+      viewer.flyTo({ lat: 47, lon: 8 }, { durationMs, zoom: 1.1 });
+      runFrame(performance.now() + 5000);
+      assert.equal(viewer.getCameraState().zoom, expected, `${projection}, ${durationMs} ms`);
+    }
+  }
 });

@@ -1606,7 +1606,7 @@ export class GlobiViewerElement extends HTMLElement {
 
       // The flat map only changes its zoom for a target that has one
       const place = { lat: next.lat, lon: next.lon };
-      this.#controller.flyTo(options.zoom != null ? { ...place, zoom } : place, { zoom });
+      this.#controller.flyTo(target?.zoom != null ? { ...place, zoom } : place, { zoom });
       this.#updateNavigationHud();
 
       if (t >= 1) {
@@ -2147,10 +2147,14 @@ export class GlobiViewerElement extends HTMLElement {
     this.#syncCelestialSelection(result.planet?.id);
     this.#updateHudTint(scene);
     // Apply initial camera position if provided
-    if (scene.camera && Number.isFinite(scene.camera.lat) && Number.isFinite(scene.camera.lon)) {
+    const { lat, lon, zoom } = scene.camera ?? {};
+    const hasPlace = Number.isFinite(lat) && Number.isFinite(lon);
+    const hasZoom = Number.isFinite(zoom);
+    if (hasPlace || hasZoom) {
+      const { centerLat, centerLon } = this.getCameraState();
       this.flyTo(
-        { lat: scene.camera.lat, lon: scene.camera.lon },
-        { durationMs: 1200, zoomArc: true, zoom: Number.isFinite(scene.camera.zoom) ? scene.camera.zoom : undefined }
+        { ...(hasPlace ? { lat, lon } : { lat: centerLat, lon: centerLon }), ...(hasZoom ? { zoom } : {}) },
+        { durationMs: 1200, zoomArc: true }
       );
     }
     this.#followIss(result);
