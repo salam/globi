@@ -216,10 +216,14 @@ export async function boot() {
     onClearPreview: () => viewer.clearPreview(),
   };
 
-  function pushScene(newScene) {
+  function recordScene(newScene) {
     scene = newScene;
     setDirty(true);
     undoRedo.push(scene);
+  }
+
+  function pushScene(newScene) {
+    recordScene(newScene);
     if (viewer.setScene) viewer.setScene(scene);
     updateUI();
   }
@@ -489,6 +493,20 @@ export async function boot() {
       if (arc) showArcHandle(arc.id);
     }
   }, { signal });
+
+  // --- Changes made with the viewer's own controls ---
+  // BUG39d, BUG39e: the viewer has already switched, so only Studio's copy of the
+  // scene has to follow. Otherwise the next edit switches it back.
+  for (const [event, field] of [
+    ['projectionChange', 'projection'],
+    ['themeChange', 'theme'],
+    ['planetChange', 'planet'],
+  ]) {
+    viewer.addEventListener(event, (e) => {
+      recordScene({ ...scene, [field]: e.detail });
+      updateUI();
+    }, { signal });
+  }
 
   // --- Legend marker selection ---
   viewer.addEventListener('markerClick', (e) => {

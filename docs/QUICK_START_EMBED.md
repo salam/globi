@@ -132,6 +132,7 @@ Use browser events from the component:
 - `sceneChange`
 - `markerClick`
 - `keyboardNavigate`
+- `projectionChange` (the reader switched between globe and map view)
 
 Example:
 

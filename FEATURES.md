@@ -281,6 +281,17 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] License warning when disabling data attribution toggle
 - [x] `legendOpen` viewerUi config option to show the legend panel initially open (default: closed)
 
+## Story Steps
+
+Design: `docs/superpowers/specs/2026-12-15-story-steps-design.md`, plan: `docs/superpowers/plans/2026-12-16-story-steps.md`
+
+- [ ] Story format with dated steps, BC and approximate dates, and clear error messages
+- [ ] Reading card with Back, Next and a list of steps, on the globe and the flat map
+- [ ] Moving between steps: camera flight and gliding markers
+- [ ] Studio: step strip instead of the timeline, editing in the card, "From this step on" or "Whole story"
+- [ ] Battle of Midway and Hannibal as story examples
+- [ ] Guides, FAQ and AI prompts
+
 ## Soft-Delete / Recycle Bin
 
 - [x] Add `deletedAt` field to scenes collection (PocketBase migration)

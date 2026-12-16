@@ -1,3 +1,5 @@
+import { shownEntities } from '../scene/visibility.js';
+
 export class ViewStateQuery {
   #renderer = null;
 
@@ -60,15 +62,15 @@ export class ViewStateQuery {
         && screenPt.y >= rect.top && screenPt.y <= rect.top + rect.height;
     };
 
-    const markers = (scene.markers ?? []).filter((m) => inViewport(this.project(m.lat, m.lon, m.alt ?? 0)));
-    const arcs = (scene.arcs ?? []).filter((a) => {
+    const markers = shownEntities(scene.markers).filter((m) => inViewport(this.project(m.lat, m.lon, m.alt ?? 0)));
+    const arcs = shownEntities(scene.arcs).filter((a) => {
       const s = this.project(a.start.lat, a.start.lon, a.start.alt ?? 0);
       const e = this.project(a.end.lat, a.end.lon, a.end.alt ?? 0);
       return inViewport(s) || inViewport(e);
     });
-    const paths = (scene.paths ?? []).filter((p) => (p.points ?? []).some((pt) => inViewport(this.project(pt.lat, pt.lon, pt.alt ?? 0))));
+    const paths = shownEntities(scene.paths).filter((p) => (p.points ?? []).some((pt) => inViewport(this.project(pt.lat, pt.lon, pt.alt ?? 0))));
     const bounds = this.getViewportBounds();
-    const regions = (scene.regions ?? []).filter((r) => {
+    const regions = shownEntities(scene.regions).filter((r) => {
       if (!r.geojson) return false;
       const coords = extractCoords(r.geojson);
       if (coords.some(([lon, lat]) => inViewport(this.project(lat, lon, 0)))) return true;

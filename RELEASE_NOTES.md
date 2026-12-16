@@ -1,5 +1,17 @@
 # Release Notes
 
+## Version 1.0.12 (Wed, Dec 16 07:21)
+
+* Country borders and land shapes also show when you load Globi from npm or unpkg
+* The npm package is much smaller, as it no longer contains the planet pictures; host them yourself under `/assets/textures/`
+* Studio: map view, theme and planet now stay as you chose them when you keep editing, and you can undo the switch
+* Studio: hiding an item with the eye icon now really hides it, on the globe and in map view, and it stays hidden after saving
+* Community: liking a globe works again, and like and remix counts are correct
+* Community: globes can only be published under your own name, and nobody can fake their view or like counts
+* Community: globes with likes can now be deleted permanently
+* Community: every username is now unique, and you see a clear message if a name is already taken
+* Community: private globes can only be remixed by their author
+
 ## Version 1.0.11 (Tue, Dec 15 19:38)
 
 * Fixed the viewer going blank when you pick another planet or moon while in map view
@@ -16,8 +28,6 @@
 * The All Capitals and Wireframe Earth examples show all capitals again, and no longer need an outside service
 * Some capitals are now in the right place (e.g. Grenada), and all 193 UN members are listed
 * The Vessel Tracking, Naval Vessels and Civil Shipping examples show their ships again on globi.world
-* Country borders and land shapes also show when you load Globi from npm or unpkg
-* The npm package is much smaller, as it no longer contains the planet pictures; host them yourself under `/assets/textures/`
 * Homepage: the demo globes also stay visible when you switch planets in map view
 * Homepage: all seven languages are fully translated again, with the sponsor links kept
 * Community: deleted globes go to a recycle bin and can be restored for 30 days

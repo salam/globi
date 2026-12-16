@@ -41,6 +41,7 @@ import { clampLatitude, normalizeLongitude } from '../math/sphereProjection.js';
 import { latLonToCartesian, cartesianToLatLon } from '../math/geo.js';
 import { latLonToWorld } from './globePlacement.js';
 import { clusterMarkers } from '../scene/schema.js';
+import { shownEntities } from '../scene/visibility.js';
 import { getThemePalette } from './themePalette.js';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -482,19 +483,19 @@ export class ThreeGlobeRenderer {
     // Update sub-managers with new scene data
     const locale = scene.locale ?? 'en';
 
-    const markers = (scene.markers ?? []).filter(m => m.visible !== false || this.#studioOptions.showHiddenObjects);
+    const markers = shownEntities(scene.markers, this.#studioOptions.showHiddenObjects);
     if (this.#markerGroup) {
       this.#markerManager.update(this.#markerGroup, markers, locale);
       this.#markerManager.applyZoom(this.#zoom);
       this.#lastMarkerZoom = this.#zoom;
     }
     if (this.#arcGroup) {
-      const arcs = (scene.arcs ?? []).filter(a => a.visible !== false || this.#studioOptions.showHiddenObjects);
-      const paths = (scene.paths ?? []).filter(p => p.visible !== false || this.#studioOptions.showHiddenObjects);
+      const arcs = shownEntities(scene.arcs, this.#studioOptions.showHiddenObjects);
+      const paths = shownEntities(scene.paths, this.#studioOptions.showHiddenObjects);
       this.#arcPathManager.update(this.#arcGroup, arcs, paths);
     }
     if (this.#regionGroup) {
-      const regions = (scene.regions ?? []).filter(r => r.visible !== false || this.#studioOptions.showHiddenObjects);
+      const regions = shownEntities(scene.regions, this.#studioOptions.showHiddenObjects);
       this.#regionManager.update(this.#regionGroup, regions);
     }
 
@@ -1339,7 +1340,7 @@ export class ThreeGlobeRenderer {
       enabled: config.enabled,
       thresholdDeg: config.thresholdDeg / Math.max(this.#zoom, 0.3),
     };
-    const markers = (scene.markers ?? []).filter(m => m.visible !== false || this.#studioOptions.showHiddenObjects);
+    const markers = shownEntities(scene.markers, this.#studioOptions.showHiddenObjects);
     clusterMarkers(markers, zoomAdjusted);
 
     const locale = scene.locale ?? 'en';

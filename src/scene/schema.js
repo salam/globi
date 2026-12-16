@@ -2,6 +2,7 @@ import { resolvePlanetConfig } from './celestial.js';
 import { getDefaultViewerUiConfig, normalizeViewerUiConfig, validateViewerUiConfig } from './viewerUi.js';
 import { greatCircleDistanceDegrees, latLonToCartesian, cartesianToLatLon } from '../math/geo.js';
 import { VALID_THEMES } from '../renderer/themePalette.js';
+import { isShown } from './visibility.js';
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 
 export const VALID_PROJECTIONS = ['globe', 'azimuthalEquidistant', 'orthographic', 'equirectangular'];
@@ -54,6 +55,11 @@ function normalizePoint(point = {}) {
   };
 }
 
+// Only hidden items carry the flag, so scenes without any stay unchanged
+function hiddenFlag(entity) {
+  return isShown(entity) ? {} : { visible: false };
+}
+
 function normalizeMarker(marker = {}) {
   return {
     id: String(marker.id ?? cryptoRandomId('marker')),
@@ -80,6 +86,7 @@ function normalizeMarker(marker = {}) {
     fetchedAtMs: typeof marker.fetchedAtMs === 'number' ? marker.fetchedAtMs : null,
     velocityKmh: typeof marker.velocityKmh === 'number' ? marker.velocityKmh : null,
     visibility: Array.isArray(marker.visibility) ? marker.visibility : undefined,
+    ...hiddenFlag(marker),
   };
 }
 
@@ -102,6 +109,7 @@ function normalizePath(path = {}) {
     category: path.category ?? '',
     sourceId: typeof path.sourceId === 'string' ? path.sourceId : '',
     visibility: Array.isArray(path.visibility) ? path.visibility : undefined,
+    ...hiddenFlag(path),
   };
 }
 
@@ -120,6 +128,7 @@ function normalizeArc(arc = {}) {
     category: arc.category ?? '',
     sourceId: typeof arc.sourceId === 'string' ? arc.sourceId : '',
     visibility: Array.isArray(arc.visibility) ? arc.visibility : undefined,
+    ...hiddenFlag(arc),
   };
 }
 
@@ -132,6 +141,7 @@ function normalizeRegion(region = {}) {
     sideColor: region.sideColor ?? '#2e7d32',
     altitude: Number(region.altitude ?? 0),
     sourceId: typeof region.sourceId === 'string' ? region.sourceId : '',
+    ...hiddenFlag(region),
   };
 }
 
@@ -218,7 +228,7 @@ export function clusterMarkers(markers, config) {
   if (!config.enabled) return;
 
   const threshold = config.thresholdDeg;
-  const eligible = markers.filter(m => m.calloutMode !== 'none');
+  const eligible = markers.filter(m => m.calloutMode !== 'none' && isShown(m));
   const assigned = new Set();
   let clusterId = 0;
 

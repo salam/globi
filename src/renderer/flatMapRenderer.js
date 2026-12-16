@@ -10,6 +10,7 @@ import { greatCircleArc, densifyPath } from '../math/geo.js';
 import { FlatMapTextureProjector } from './flatMapTextureProjector.js';
 import { getBodyLabels } from './bodyLabels.js';
 import { getThemePalette } from './themePalette.js';
+import { shownEntities } from '../scene/visibility.js';
 import { resolveTexturePaths } from './textureLoader.js';
 
 const ZOOM_MIN = 0.3;
@@ -38,6 +39,7 @@ export class FlatMapRenderer {
 
   #scene = null;
   #palette = null;
+  #studioOptions = {};
   #textureImage = null;
   #textureProjector = null;
   #markerFilter = null;
@@ -114,8 +116,17 @@ export class FlatMapRenderer {
     // Auto-load planet texture from scene config
     this.#loadTextureFromScene(scene);
     // Kick off arc reveal animations for arcs that have animationTime
-    this.#initArcAnimations(scene?.arcs || []);
+    this.#initArcAnimations(this.#shown(scene?.arcs));
     this.#render();
+  }
+
+  setStudioOptions(opts) {
+    this.#studioOptions = opts;
+    if (this.#scene) this.renderScene(this.#scene);
+  }
+
+  #shown(entities) {
+    return shownEntities(entities, this.#studioOptions.showHiddenObjects);
   }
 
   flyTo(target, _options = {}) {
@@ -150,7 +161,7 @@ export class FlatMapRenderer {
   hitTest(clientX, clientY) {
     const latLon = this.screenToLatLon(clientX, clientY);
     if (!latLon || !this.#scene) return null;
-    const markers = this.#scene.markers || [];
+    const markers = this.#shown(this.#scene.markers);
     const hitRadius = 12; // px
     let closest = null;
     let closestDist = Infinity;
@@ -408,7 +419,7 @@ export class FlatMapRenderer {
     if (!scene) return;
 
     // 4. Regions
-    this.#renderRegions(ctx, scene.regions || []);
+    this.#renderRegions(ctx, this.#shown(scene.regions));
 
     // 5a. Landmass fill (gray solid for wireframe themes)
     this.#renderLandmassFill(ctx, scene);
@@ -417,13 +428,13 @@ export class FlatMapRenderer {
     this.#renderBorders(ctx, scene);
 
     // 6. Paths
-    this.#renderPaths(ctx, scene.paths || []);
+    this.#renderPaths(ctx, this.#shown(scene.paths));
 
     // 7. Arcs
-    this.#renderArcs(ctx, scene.arcs || []);
+    this.#renderArcs(ctx, this.#shown(scene.arcs));
 
     // 8. Markers
-    this.#renderMarkers(ctx, scene.markers || []);
+    this.#renderMarkers(ctx, this.#shown(scene.markers));
 
     // 9. Geo labels
     this.#renderGeoLabels(ctx, scene);
@@ -450,7 +461,7 @@ export class FlatMapRenderer {
     if (!this.#overlay) return;
     while (this.#overlay.firstChild) this.#overlay.removeChild(this.#overlay.firstChild);
 
-    const markers = scene?.markers || [];
+    const markers = this.#shown(scene?.markers);
     const proj = getProjection(this.#projectionName);
     if (!proj) return;
 

@@ -1,5 +1,6 @@
 import { GlobeController } from '../controller/globeController.js';
 import { getCelestialPreset, listCelestialPresets, resolvePlanetConfig } from '../scene/celestial.js';
+import { shownEntities } from '../scene/visibility.js';
 import { mergeViewerUiConfig, resolveViewerUiConfig, VIEWER_CONTROL_STYLE_ICON } from '../scene/viewerUi.js';
 import { interpolateCameraState, interpolateZoomArc } from './cameraTween.js';
 
@@ -789,9 +790,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#projectionButton.addEventListener('click', () => {
       if (!this.#controller) return;
       const current = this.#controller.getProjection();
-      const next = current === 'globe' ? 'azimuthalEquidistant' : 'globe';
-      this.#controller.setProjection(next);
-      this.#updateProjectionButton();
+      this.setProjection(current === 'globe' ? 'azimuthalEquidistant' : 'globe');
     });
 
     this.#themeToggleButton.addEventListener('click', () => {
@@ -1028,9 +1027,7 @@ export class GlobiViewerElement extends HTMLElement {
 
     if (name === 'projection') {
       if (this.#controller) {
-        const proj = newValue || 'globe';
-        this.#controller.setProjection(proj);
-        this.#updateProjectionButton();
+        this.setProjection(newValue || 'globe');
       }
     }
 
@@ -1443,7 +1440,7 @@ export class GlobiViewerElement extends HTMLElement {
   #onSearch(query) {
     if (!this.#controller) return;
     const scene = this.#currentScene ?? this.#controller.getScene();
-    const markers = scene?.markers ?? [];
+    const markers = shownEntities(scene?.markers);
     const q = (query ?? '').trim().toLowerCase();
 
     if (!q) {
@@ -1595,7 +1592,7 @@ export class GlobiViewerElement extends HTMLElement {
 
   #renderLegend(scene) {
     const locale = scene.locale;
-    const markers = scene.markers ?? [];
+    const markers = shownEntities(scene.markers);
     const filters = scene.filters ?? [];
 
     while (this.#legend.firstChild) {
@@ -2139,6 +2136,12 @@ export class GlobiViewerElement extends HTMLElement {
     });
     dispatchCustomEvent(this, 'themeChange', result.theme);
     return result;
+  }
+
+  setProjection(projection) {
+    this.#controller.setProjection(projection);
+    this.#updateProjectionButton();
+    dispatchCustomEvent(this, 'projectionChange', projection);
   }
 
   getTheme() {
