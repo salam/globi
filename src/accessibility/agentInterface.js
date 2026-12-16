@@ -39,15 +39,33 @@ export const AGENT_MANIFEST = {
     { name: 'on', params: ['event: string', 'callback: function'], description: 'Listen for events' },
     { name: 'off', params: ['event: string', 'callback: function'], description: 'Remove event listener' },
   ],
-  events: ['sceneChange', 'markerClick', 'inspectSelect', 'searchResults', 'keyboardNavigate', 'themeChange', 'planetChange', 'projectionChange'],
+  events: ['sceneChange', 'markerClick', 'inspectSelect', 'searchResults', 'keyboardNavigate', 'themeChange', 'planetChange', 'projectionChange', 'sceneEdit'],
 };
 
 function randomId(prefix = 'id') {
   return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function createAgentAPI({ viewer, viewStateQuery, describer, llmsTxt, controller }) {
+export function createAgentAPI({ viewer, viewStateQuery, describer, llmsTxt, controller, onEdit = () => {} }) {
   const listeners = new Map();
+
+  /**
+   * Change one list of the scene and report the edited item, so that Studio can
+   * make the same edit in its own copy (BUG39f). `entity` is null once removed.
+   * `newId` differs from `id` when the edit renames the item.
+   */
+  function editList(collection, id, change, newId = id) {
+    const scene = viewer.exportScene();
+    viewer.setScene({ ...scene, [collection]: change(scene[collection]) });
+    const entity = viewer.exportScene()[collection].find((entry) => entry.id === String(newId)) ?? null;
+    onEdit({ collection, id: String(id), entity });
+  }
+
+  const add = (collection, entity) => editList(collection, entity.id, (list) => [...list, entity]);
+  const remove = (collection, id) => editList(collection, id, (list) => list.filter((entry) => entry.id !== id));
+  const update = (collection, id, opts) => editList(collection, id, (list) => (
+    list.map((entry) => (entry.id === id ? { ...entry, ...opts } : entry))
+  ), opts?.id ?? id);
 
   const api = {
     // --- Read ---
@@ -121,7 +139,6 @@ export function createAgentAPI({ viewer, viewStateQuery, describer, llmsTxt, con
 
     // --- Mutate (thin wrappers over setScene) ---
     addMarker(opts) {
-      const scene = viewer.exportScene();
       const id = opts.id ?? randomId('marker');
       const marker = {
         id,
@@ -136,85 +153,63 @@ export function createAgentAPI({ viewer, viewStateQuery, describer, llmsTxt, con
         calloutMode: opts.calloutMode ?? 'always',
         callout: opts.callout ?? '',
       };
-      viewer.setScene({ ...scene, markers: [...scene.markers, marker] });
+      add('markers', marker);
       return id;
     },
 
     removeMarker(id) {
-      const scene = viewer.exportScene();
-      viewer.setScene({ ...scene, markers: scene.markers.filter((m) => m.id !== id) });
+      remove('markers', id);
     },
 
     updateMarker(id, opts) {
-      const scene = viewer.exportScene();
-      viewer.setScene({
-        ...scene,
-        markers: scene.markers.map((m) => m.id === id ? { ...m, ...opts } : m),
-      });
+      update('markers', id, opts);
     },
 
     addArc(opts) {
-      const scene = viewer.exportScene();
       const id = opts.id ?? randomId('arc');
-      viewer.setScene({ ...scene, arcs: [...scene.arcs, { id, ...opts }] });
+      add('arcs', { id, ...opts });
       return id;
     },
 
     removeArc(id) {
-      const scene = viewer.exportScene();
-      viewer.setScene({ ...scene, arcs: scene.arcs.filter((a) => a.id !== id) });
+      remove('arcs', id);
     },
 
     updateArc(id, opts) {
-      const scene = viewer.exportScene();
-      viewer.setScene({
-        ...scene,
-        arcs: scene.arcs.map((a) => a.id === id ? { ...a, ...opts } : a),
-      });
+      update('arcs', id, opts);
     },
 
     addPath(opts) {
-      const scene = viewer.exportScene();
       const id = opts.id ?? randomId('path');
-      viewer.setScene({ ...scene, paths: [...scene.paths, { id, ...opts }] });
+      add('paths', { id, ...opts });
       return id;
     },
 
     removePath(id) {
-      const scene = viewer.exportScene();
-      viewer.setScene({ ...scene, paths: scene.paths.filter((p) => p.id !== id) });
+      remove('paths', id);
     },
 
     updatePath(id, opts) {
-      const scene = viewer.exportScene();
-      viewer.setScene({
-        ...scene,
-        paths: scene.paths.map((p) => p.id === id ? { ...p, ...opts } : p),
-      });
+      update('paths', id, opts);
     },
 
     addRegion(opts) {
-      const scene = viewer.exportScene();
       const id = opts.id ?? randomId('region');
-      viewer.setScene({ ...scene, regions: [...scene.regions, { id, ...opts }] });
+      add('regions', { id, ...opts });
       return id;
     },
 
     removeRegion(id) {
-      const scene = viewer.exportScene();
-      viewer.setScene({ ...scene, regions: scene.regions.filter((r) => r.id !== id) });
+      remove('regions', id);
     },
 
     updateRegion(id, opts) {
-      const scene = viewer.exportScene();
-      viewer.setScene({
-        ...scene,
-        regions: scene.regions.map((r) => r.id === id ? { ...r, ...opts } : r),
-      });
+      update('regions', id, opts);
     },
 
     loadScene(sceneObj) {
       viewer.setScene(sceneObj);
+      onEdit({ scene: { ...sceneObj, ...viewer.exportScene() } });
     },
 
     // --- UI Control ---

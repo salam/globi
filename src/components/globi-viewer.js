@@ -920,6 +920,7 @@ export class GlobiViewerElement extends HTMLElement {
       describer: { describeView },
       llmsTxt: { formatLlmsTxt },
       controller: this.#controller,
+      onEdit: (edit) => dispatchCustomEvent(this, 'sceneEdit', edit),
     });
     this.globi = this.#agentAPI;
     if (!window.globi) {

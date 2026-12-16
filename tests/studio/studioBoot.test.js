@@ -204,6 +204,89 @@ describe('Studio app inside the overlay', () => {
     });
   }
 
+  // BUG54: a value the format refuses was recorded anyway, and the globe stopped
+  // showing any further edit
+  describe('changes the scene format refuses (BUG54)', () => {
+    const modalText = () => document.querySelector('.modal-overlay')?.textContent ?? '';
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    function openFile(text) {
+      const { prototype } = dom.window.HTMLInputElement;
+      prototype.click = function pickFile() {
+        Object.defineProperty(this, 'files', { value: [{ text: async () => text }] });
+        this.onchange();
+      };
+      press('o', { ctrlKey: true });
+      return settle();
+    }
+
+    it('takes back the edit, says why, and keeps working', async () => {
+      const viewer = setupViewer('viewer');
+      viewer.setScene(SCENE);
+      const overlay = await openStudio(viewer);
+      const edit = (field, value) => {
+        const input = document.querySelector(`#properties [data-field="${field}"]`);
+        input.value = value;
+        input.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+      };
+      press('a', { ctrlKey: true });
+
+      edit('lat', '200');
+      assert.equal(viewer.exportScene().markers[0].lat, 52.5);
+      assert.equal(overlay.isDirty, false, 'a refused edit leaves nothing to save');
+      assert.match(modalText(), /markers\[0\]\.lat must be within \[-90, 90\]/);
+      assert.equal(document.querySelector('#properties [data-field="lat"]').value, '52.5');
+
+      edit('lat', '300');
+      assert.equal(document.querySelectorAll('.modal-overlay').length, 1, 'messages do not pile up');
+
+      edit('lat', '10');
+      assert.equal(viewer.exportScene().markers[0].lat, 10);
+      press('z', { ctrlKey: true });
+      assert.equal(viewer.exportScene().markers[0].lat, 52.5, 'refused edits are not undo steps');
+      overlay.close();
+    });
+
+    it('does not open a faulty file and lists its problems', async () => {
+      const viewer = setupViewer('viewer');
+      viewer.setScene(SCENE);
+      const overlay = await openStudio(viewer);
+
+      await openFile(JSON.stringify({ ...SCENE, markers: [{ id: 'x', lat: 0, lon: 0, visualType: 'pin' }] }));
+      assert.match(modalText(), /visualType must be one of dot\|image\|model\|text/);
+      assert.equal(viewer.exportScene().markers[0].id, 'm1');
+
+      for (const text of ['{ not json', 'null', '[]']) {
+        await openFile(text);
+        assert.match(modalText(), /isn't a Globi scene/, text);
+        assert.equal(viewer.exportScene().markers[0].id, 'm1');
+      }
+      assert.equal(overlay.isDirty, false);
+
+      await openFile(JSON.stringify({ ...SCENE, markers: [{ id: 'good', lat: 0, lon: 0 }] }));
+      assert.equal(viewer.exportScene().markers[0].id, 'good');
+      overlay.close();
+    });
+
+    it('says so when the clipboard has no scene', async () => {
+      const viewer = setupViewer('viewer');
+      viewer.setScene(SCENE);
+      const overlay = await openStudio(viewer);
+      const original = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+      Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { readText: async () => 'hello' } } });
+      try {
+        const item = document.querySelector('#menu-bar [data-action="newFromClipboard"]');
+        item.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+        await settle();
+      } finally {
+        Object.defineProperty(globalThis, 'navigator', original);
+      }
+      assert.match(modalText(), /isn't a Globi scene/);
+      assert.equal(viewer.exportScene().markers[0].id, 'm1');
+      overlay.close();
+    });
+  });
+
   // BUG36d
   it('asks before closing with unsaved changes and then discards them (BUG36d)', async () => {
     const viewer = setupViewer('viewer');

@@ -22,6 +22,7 @@ import { PathTool } from './tools/pathTool.js';
 import { RegionTool } from './tools/regionTool.js';
 import { DrawTool } from './tools/drawTool.js';
 import { getCelestialPreset } from '../src/scene/celestial.js';
+import { validateScene } from '../src/scene/schema.js';
 import { greatCircleArc } from '../src/math/geo.js';
 import { SceneGraph } from './components/sceneGraph.js';
 
@@ -222,10 +223,59 @@ export async function boot() {
     undoRedo.push(scene);
   }
 
+  let closeProblems = null;
+
+  function showProblems(title, intro, problems = []) {
+    closeProblems?.();
+    const content = document.createElement('div');
+    const text = document.createElement('p');
+    text.textContent = intro;
+    content.appendChild(text);
+    if (problems.length > 0) {
+      const list = document.createElement('ul');
+      for (const problem of problems) {
+        const item = document.createElement('li');
+        item.textContent = problem;
+        list.appendChild(item);
+      }
+      content.appendChild(list);
+    }
+    closeProblems = showModal(title, content);
+  }
+
+  /**
+   * Record an edit and show it. Returns false for an edit the scene format
+   * refuses: the viewer couldn't show it, so the last good scene stays (BUG54).
+   */
   function pushScene(newScene) {
+    const { valid, errors } = validateScene(newScene);
+    if (!valid) {
+      // Callers may have changed the scene in place
+      scene = undoRedo.current;
+      updateUI();
+      showProblems('Change not possible', 'The map stays as it was, because of this problem:', errors);
+      return false;
+    }
     recordScene(newScene);
     if (viewer.setScene) viewer.setScene(scene);
     updateUI();
+    return true;
+  }
+
+  /** Open a scene from a file or the clipboard, or say what is wrong with it. */
+  function openSceneText(text, sourceName) {
+    let opened = null;
+    try { opened = JSON.parse(text); } catch { /* reported below */ }
+    if (!opened || typeof opened !== 'object' || Array.isArray(opened)) {
+      showProblems("Can't open the scene", `The ${sourceName} isn't a Globi scene.`);
+      return;
+    }
+    const { valid, errors } = validateScene(opened);
+    if (!valid) {
+      showProblems("Can't open the scene", `The ${sourceName} has these problems:`, errors);
+      return;
+    }
+    pushScene(opened);
   }
 
   function updateUI() {
@@ -508,6 +558,25 @@ export async function boot() {
     }, { signal });
   }
 
+  // --- Items added, changed or removed from outside Studio ---
+  // BUG39f: "Drop marker here" and window.globi calls. Not `sceneChange`: pages with
+  // live data replace the whole scene again and again, which would undo the user's work.
+  viewer.addEventListener('sceneEdit', (e) => {
+    const { scene: loaded, collection, id, entity } = e.detail;
+    if (loaded) {
+      pushScene(loaded);
+      return;
+    }
+    const list = scene[collection] ?? [];
+    const isListed = list.some((entry) => entry.id === id);
+    if (!entity && !isListed) return;
+    let next;
+    if (!entity) next = list.filter((entry) => entry.id !== id);
+    else if (isListed) next = list.map((entry) => (entry.id === id ? entity : entry));
+    else next = [...list, entity];
+    pushScene({ ...scene, [collection]: next });
+  }, { signal });
+
   // --- Legend marker selection ---
   viewer.addEventListener('markerClick', (e) => {
     const marker = e.detail;
@@ -593,12 +662,7 @@ export async function boot() {
         pushScene({ ...EMPTY_SCENE, markers: [], arcs: [], paths: [], regions: [], animations: [], cameraAnimation: [], filters: [], dataSources: [] });
         break;
       case 'newFromClipboard':
-        navigator.clipboard?.readText().then(text => {
-          try {
-            const parsed = JSON.parse(text);
-            pushScene(parsed);
-          } catch (err) { console.warn('Invalid JSON in clipboard'); }
-        }).catch(() => { console.warn('Clipboard access denied'); });
+        navigator.clipboard?.readText().then(text => openSceneText(text, 'clipboard')).catch(() => { console.warn('Clipboard access denied'); });
         break;
       case 'newFromFile': {
         const input = document.createElement('input');
@@ -607,9 +671,7 @@ export async function boot() {
         input.onchange = () => {
           const file = input.files[0];
           if (!file) return;
-          file.text().then(text => {
-            try { pushScene(JSON.parse(text)); } catch (err) { console.warn('Invalid JSON file'); }
-          });
+          file.text().then(text => openSceneText(text, 'file'));
         };
         input.click();
         break;
@@ -764,8 +826,7 @@ export async function boot() {
         const dsEditor = new DataSourceEditor({
           getScene: () => scene,
           onChange: (dataSources) => {
-            scene = { ...scene, dataSources };
-            pushScene(scene);
+            return pushScene({ ...scene, dataSources });
           },
         });
         dsEditor.open();

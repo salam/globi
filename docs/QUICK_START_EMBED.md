@@ -133,6 +133,7 @@ Use browser events from the component:
 - `markerClick`
 - `keyboardNavigate`
 - `projectionChange` (the reader switched between globe and map view)
+- `sceneEdit` (an item was added, changed or removed with "Drop marker here" or `window.globi`, or a scene was loaded with `window.globi.loadScene()`)
 
 Example:
 
