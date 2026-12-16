@@ -3,7 +3,7 @@ import { createTranslator } from '../i18n/index.js';
 import { FlatMapRenderer } from '../renderer/flatMapRenderer.js';
 import { ThreeGlobeRenderer } from '../renderer/threeGlobeRenderer.js';
 import { createEmptyScene } from '../scene/schema.js';
-import { SceneStore } from '../scene/store.js';
+import { SceneStore, withItems } from '../scene/store.js';
 import { sanitizeHtml } from '../security/sanitize.js';
 import { Emitter } from '../utils/emitter.js';
 
@@ -137,6 +137,36 @@ export class GlobeController {
     if (this.#scene) {
       this.#activeRenderer.renderScene(this.#scene);
     }
+  }
+
+  /**
+   * Show new versions of markers, paths and data sources without touching anything else
+   * on the map: no sceneChange event, and what is drawn keeps its filters.
+   *
+   * @param {{ markers: object[], paths: object[], dataSources: object[] }} changes
+   * @returns {{ scene: object, redrawn: boolean }} the map on show, and whether all of it
+   *   had to be drawn again, without its filters, because a marker or path is new
+   */
+  updateItems(changes) {
+    const before = this.#scene;
+    const items = this.#store.updateItems(changes);
+    this.#scene = withItems(before, items);
+    const isDrawn = (key) => items[key].every(({ id, category }) => (
+      before[key].some((item) => item.id === id && item.category === category)
+    ));
+    const redrawn = !(isDrawn('markers') && isDrawn('paths'));
+    if (redrawn) this.#activeRenderer.renderScene(this.#scene);
+    else this.#activeRenderer.updateItems?.(this.#scene, items);
+    return { scene: this.#scene, redrawn };
+  }
+
+  /**
+   * Shows markers at other places until the map is drawn anew.
+   *
+   * @param {Map<string, { lat: number, lon: number, alt: number }>} positions
+   */
+  moveMarkers(positions) {
+    this.#activeRenderer.moveMarkers?.(positions);
   }
 
   getProjection() {

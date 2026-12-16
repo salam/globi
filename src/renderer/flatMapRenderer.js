@@ -42,6 +42,7 @@ export class FlatMapRenderer {
   #studioOptions = {};
   #textureImage = null;
   #textureProjector = null;
+  #places = null; // where moving markers are now, until the next renderScene
   #markerFilter = null;
   #calloutFilter = null;
   #arcFilter = null;
@@ -110,6 +111,7 @@ export class FlatMapRenderer {
 
   renderScene(scene) {
     this.#scene = scene;
+    this.#places = null;
     if (scene && scene.projection && scene.projection !== 'globe') {
       this.#projectionName = scene.projection;
     }
@@ -118,6 +120,31 @@ export class FlatMapRenderer {
     // Kick off arc reveal animations for arcs that have animationTime
     this.#initArcAnimations(this.#shown(scene?.arcs));
     this.#render();
+  }
+
+  /**
+   * Shows markers at other places, with their labels. `positions`: id → { lat, lon, alt }.
+   * Draws only once one of them has moved visibly.
+   */
+  moveMarkers(positions) {
+    if (this.#places && ![...positions].some(([id, place]) => this.#isVisibleMove(this.#places.get(id), place))) return;
+    this.#places = positions;
+    this.#render();
+  }
+
+  #isVisibleMove(from, to) {
+    if (!from) return true;
+    const [a, b] = [from, to].map(({ lat, lon }) => this.projectPointToClient(lat, lon));
+    return !a || !b || Math.hypot(a.x - b.x, a.y - b.y) >= 0.5;
+  }
+
+  #placeOf(marker) {
+    return this.#places?.get(marker.id) ?? marker;
+  }
+
+  /** Takes over a scene with new versions of some items. They show with the next drawing. */
+  updateItems(scene) {
+    this.#scene = scene;
   }
 
   setStudioOptions(opts) {
@@ -167,7 +194,8 @@ export class FlatMapRenderer {
     let closestDist = Infinity;
     for (const marker of markers) {
       if (this.#markerFilter && !this.#markerFilter(marker)) continue;
-      const px = this.projectPointToClient(marker.lat, marker.lon);
+      const { lat, lon } = this.#placeOf(marker);
+      const px = this.projectPointToClient(lat, lon);
       if (!px) continue;
       const dx = clientX - px.x;
       const dy = clientY - px.y;
@@ -475,9 +503,10 @@ export class FlatMapRenderer {
       const label = this.#resolveLabel(marker);
       if (!label) continue;
 
-      if (proj.isVisible && !proj.isVisible(marker.lat, marker.lon, this.#centerLat, this.#centerLon)) continue;
+      const { lat, lon } = this.#placeOf(marker);
+      if (proj.isVisible && !proj.isVisible(lat, lon, this.#centerLat, this.#centerLon)) continue;
 
-      const { x, y } = proj.project(marker.lat, marker.lon, this.#centerLat, this.#centerLon);
+      const { x, y } = proj.project(lat, lon, this.#centerLat, this.#centerLon);
       const { px, py } = this.#projectionToPixel(x, y);
 
       // Cull if outside canvas
@@ -750,7 +779,8 @@ export class FlatMapRenderer {
     for (const marker of markers) {
       if (this.#markerFilter && !this.#markerFilter(marker)) continue;
 
-      const { x, y } = proj.project(marker.lat, marker.lon, this.#centerLat, this.#centerLon);
+      const { lat, lon } = this.#placeOf(marker);
+      const { x, y } = proj.project(lat, lon, this.#centerLat, this.#centerLon);
       const { px, py } = this.#projectionToPixel(x, y);
 
       ctx.save();

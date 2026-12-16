@@ -835,6 +835,22 @@ export class ThreeGlobeRenderer {
     this.#dirty = true;
   }
 
+  /** Moves markers with their labels. `positions`: id → { lat, lon, alt } */
+  moveMarkers(positions) {
+    this.#markerManager.moveMarkers(positions);
+    this.#calloutManager.moveMarkers(positions);
+    this.#lastCameraJson = ''; // some may have gone behind the planet
+    this.#dirty = true;
+  }
+
+  /** Takes over new versions of markers and paths that are drawn already, and nothing else. */
+  updateItems(scene, { markers, paths }) {
+    this.#lastScene = scene;
+    markers.forEach((marker) => this.#markerManager.setMarker(marker));
+    paths.forEach((path) => this.#arcPathManager.setPath(path));
+    this.#dirty = true;
+  }
+
   filterCallouts(matchingIds) {
     this.#calloutManager.filterCallouts(matchingIds);
     this.#dirty = true;

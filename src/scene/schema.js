@@ -3,6 +3,7 @@ import { getDefaultViewerUiConfig, normalizeViewerUiConfig, validateViewerUiConf
 import { greatCircleDistanceDegrees, latLonToCartesian, cartesianToLatLon } from '../math/geo.js';
 import { VALID_THEMES } from '../renderer/themePalette.js';
 import { isShown } from './visibility.js';
+import { ISS_MARKER_ID } from '../live/iss.js';
 const ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 
 export const VALID_PROJECTIONS = ['globe', 'azimuthalEquidistant', 'orthographic', 'equirectangular'];
@@ -230,7 +231,8 @@ export function clusterMarkers(markers, config) {
   if (!config.enabled) return;
 
   const threshold = config.thresholdDeg;
-  const eligible = markers.filter(m => m.calloutMode !== 'none' && isShown(m));
+  // The space station moves on, so its label can't stay with those of a place
+  const eligible = markers.filter(m => m.calloutMode !== 'none' && isShown(m) && m.id !== ISS_MARKER_ID);
   const assigned = new Set();
   let clusterId = 0;
 
@@ -306,6 +308,8 @@ export function normalizeScene(input) {
     overlayTint,
     cameraAnimation: Array.isArray(scene.cameraAnimation) ? scene.cameraAnimation : [],
   };
+  // As written, so that validateScene can refuse a wrong value
+  if (scene.live !== undefined) result.live = scene.live;
   clusterMarkers(result.markers, result.calloutCluster);
   return result;
 }
@@ -378,6 +382,10 @@ export function validateScene(sceneInput) {
   }
   if (rawScene.overlayTint != null && (typeof rawScene.overlayTint !== 'string' || !TINT_HEX_RE.test(rawScene.overlayTint))) {
     errors.push('overlayTint must be a 7-character hex color string (e.g. #aabbcc) or null');
+  }
+
+  if (scene.live !== undefined && scene.live !== 'iss') {
+    errors.push('live must be "iss"');
   }
 
   if (!Number.isFinite(scene.planet.radius) || scene.planet.radius <= 0) {

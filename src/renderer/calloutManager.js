@@ -41,8 +41,7 @@ export class CalloutManager {
     this.#clear();
     // Only shorten leaders when zoomed in (zoom > 1). At zoom <= 1, keep base length.
     // Divide by zoom² so the leader shrinks in screen-space (zoom alone is cancelled by camera).
-    const effectiveZoom = Math.max(zoom, 1);
-    const leaderLength = LEADER_LENGTH / (effectiveZoom * effectiveZoom);
+    const leaderLength = this.#leaderLengthAt(zoom);
 
     // First pass: collect cluster info for large clusters (4+)
     const largeClusterCenters = new Map(); // clusterId -> { center, count, color }
@@ -192,8 +191,39 @@ export class CalloutManager {
       this.#calloutData.set(marker.id, {
         marker, label, line, labelPosition: labelPosSimple,
         surfacePosition: surfaceVec, mode, color: markerColor,
-        visible: mode === 'always',
+        visible: mode === 'always', leaderLength,
       });
+    }
+  }
+
+  #leaderLengthAt(zoom) {
+    const effectiveZoom = Math.max(zoom, 1);
+    return LEADER_LENGTH / (effectiveZoom * effectiveZoom);
+  }
+
+  // Puts the label above its marker or group, and the end of the line to the label
+  #placeLabel(id, { surfacePosition: surface, labelPosition: label, leaderLength, line }) {
+    label.copy(surface).setLength(surface.length() + leaderLength);
+    (this.#css2dByMarkerId.get(id) ?? this.#css2dByClusterId.get(id))?.position.copy(label);
+    if (!line) return;
+    const ends = line.geometry.getAttribute('position');
+    ends.setXYZ(1, label.x, label.y, label.z);
+    ends.needsUpdate = true;
+    line.geometry.computeBoundingSphere();
+  }
+
+  /**
+   * Moves the labels of markers, with their lines. Labels of a group stay where they are.
+   * `positions`: id → { lat, lon, alt }
+   */
+  moveMarkers(positions) {
+    for (const [id, { lat, lon, alt }] of positions) {
+      const data = this.#calloutData.get(id);
+      if (!data || !data.marker || (data.marker._clusterSize ?? 1) >= 2) continue;
+      const { x, y, z } = latLonToCartesian(lat, lon, 1, alt);
+      data.surfacePosition.set(x, y, z);
+      data.line?.geometry.getAttribute('position').setXYZ(0, x, y, z);
+      this.#placeLabel(id, data);
     }
   }
 

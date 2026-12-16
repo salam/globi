@@ -78,6 +78,16 @@ You can switch language using the locale selector.
 - Changes apply immediately in the globe preview as soon as you toggle/select them.
 - These settings are saved as `scene.viewerUi` and exported with the scene JSON.
 
+## 2h) Show the space station live
+- Add one line to the JSON of your map, next to `"version": 1`: `"live": "iss"`
+- The International Space Station then appears where it is right now, with its path of the last 45 minutes. It moves on the globe and in map view.
+- You don't have to add a marker yourself. The rest of your map stays as it is.
+- The description of the station says when it was at this place, in UTC (world time).
+- You can change the colour or label of the marker `iss-current` and of the path `iss-recent-orbit`. Globi keeps your changes and only updates the position.
+- A saved or exported map also contains the last position, as a still picture with date and time. It shows when there is no connection.
+- In Studio the station stands still while you edit. It moves on when you close Studio.
+- Good to know: while such a map is open, the browsers of your visitors contact the website `wheretheiss.at` every few minutes to ask for the position. Mention this in your privacy notice if you have one.
+
 ## 2b) Use Inspect mode for instant editing
 - Keep `Inspect mode on click` enabled.
 - Click any marker, path, arc, or region directly on the globe.

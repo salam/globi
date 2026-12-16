@@ -198,3 +198,83 @@ test('FlatMapTextureProjector – repeated project() calls with same view reuse 
   globalThis.requestAnimationFrame = origRAF;
   projector.destroy();
 });
+
+/** A flat map of 800 × 600 on a canvas that writes down what it draws. */
+async function mountMap(t) {
+  const { JSDOM } = await import('jsdom');
+  const { FlatMapRenderer } = await import('../src/renderer/flatMapRenderer.js');
+  const { window } = new JSDOM('<!DOCTYPE html><body></body>');
+  const dots = [];
+  const strokes = [];
+  const ctx = new Proxy({ arc: (x, y) => dots.push({ x, y }), stroke: () => strokes.push(ctx.strokeStyle) }, {
+    get: (target, key) => target[key] ?? (() => {}),
+    set: (target, key, value) => { target[key] = value; return true; },
+  });
+  window.HTMLCanvasElement.prototype.getContext = () => ctx;
+  const { document, fetch, getComputedStyle, requestAnimationFrame } = globalThis;
+  const frames = [];
+  Object.assign(globalThis, {
+    document: window.document, fetch: () => new Promise(() => {}), getComputedStyle: window.getComputedStyle, requestAnimationFrame: (fn) => frames.push(fn),
+  });
+  t.after(() => Object.assign(globalThis, { document, fetch, getComputedStyle, requestAnimationFrame }));
+  const map = new FlatMapRenderer();
+  const container = window.document.createElement('div');
+  map.init(container);
+  map.resize(800, 600);
+  map.setProjection('equirectangular');
+  const label = () => [...container.lastElementChild.children].map((div) => [div.textContent, parseFloat(div.style.left)]);
+  return { map, dots, strokes, frames, label };
+}
+
+test('FlatMapRenderer – moveMarkers moves dot, label and click area until the next scene', async (t) => {
+  const { map, dots, label } = await mountMap(t);
+  const scene = { markers: [{ id: 'a', name: { en: 'A' }, lat: 0, lon: 0 }, { id: 'b', name: { en: 'B' }, lat: 0, lon: 60 }] };
+  const written = structuredClone(scene);
+  map.renderScene(scene);
+  const before = map.projectPointToClient(0, 0);
+  const there = map.projectPointToClient(10, -50);
+  assert.equal(map.hitTest(before.x, before.y).id, 'a');
+
+  dots.length = 0;
+  map.moveMarkers(new Map([['a', { lat: 10, lon: -50, alt: 0 }]]));
+  assert.deepEqual(dots[0], there);
+  assert.deepEqual(label()[0], ['A', there.x]);
+  assert.equal(map.hitTest(before.x, before.y), null);
+  assert.equal(map.hitTest(there.x, there.y), scene.markers[0], 'the marker itself');
+  assert.equal(map.hitTest(map.projectPointToClient(0, 60).x, before.y).id, 'b');
+  assert.deepEqual(scene, written);
+
+  map.filterMarkers(['b']);
+  map.moveMarkers(new Map([['a', { lat: 10, lon: -40, alt: 0 }]]));
+  assert.deepEqual(label().map(([text]) => text), ['B'], 'a filter stays');
+  map.filterMarkers(null);
+  map.renderScene(scene);
+  assert.equal(map.hitTest(before.x, before.y).id, 'a');
+  assert.deepEqual(label()[0], ['A', before.x]);
+});
+
+test('FlatMapRenderer – moveMarkers waits until a marker has moved half a pixel', async (t) => {
+  const { map, dots } = await mountMap(t);
+  map.renderScene({ markers: [{ id: 'a', name: { en: 'A' }, lat: 0, lon: 0 }] });
+  const draws = (lon) => {
+    dots.length = 0;
+    map.moveMarkers(new Map([['a', { lat: 0, lon, alt: 0 }]]));
+    return dots.length;
+  };
+  const onePixel = 360 / 600; // degrees
+  assert.equal(draws(10), 1, 'the first time at once');
+  assert.equal(draws(10 + onePixel * 0.3), 0);
+  assert.equal(draws(10 + onePixel * 0.6), 1, 'counted from the last drawing');
+});
+
+test('FlatMapRenderer – updateItems shows new versions with the next move', async (t) => {
+  const { map, strokes } = await mountMap(t);
+  const scene = (color) => ({ markers: [{ id: 'a', lat: 0, lon: 0 }], paths: [{ id: 'p', color, points: [{ lat: 0, lon: 0 }, { lat: 0, lon: 10 }] }] });
+  map.renderScene(scene('red'));
+  strokes.length = 0;
+  map.updateItems(scene('blue'));
+  assert.equal(strokes.length, 0);
+  map.moveMarkers(new Map([['a', { lat: 0, lon: 10, alt: 0 }]]));
+  assert.ok(strokes.includes('blue'));
+  assert.ok(!strokes.includes('red'));
+});

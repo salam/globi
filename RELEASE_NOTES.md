@@ -1,5 +1,12 @@
 # Release Notes
 
+## Version 1.0.13 (Wed, Dec 16 12:05)
+
+* Maps can now follow the International Space Station live: add `"live": "iss"` to a map, and the station moves on the globe and in map view, together with its name and its recent orbit
+* The station's description always says when it was there, so a copied or exported map never looks newer than it is
+* Without a connection, a live map shows the last known position
+* The space station no longer takes the wrong way around the planet when it crosses the date line
+
 ## Version 1.0.12 (Wed, Dec 16 07:21)
 
 * Country borders and land shapes also show when you load Globi from npm or unpkg

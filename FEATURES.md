@@ -285,6 +285,15 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] License warning when disabling data attribution toggle
 - [x] `legendOpen` viewerUi config option to show the legend panel initially open (default: closed)
 
+## Live Space Station
+
+- [x] Scene field `live: "iss"`, kept by JSON export and import; any other value is an error
+- [x] Current position and recent orbit from wheretheiss.at, every 5 minutes, only while the tab is visible
+- [x] Station and label move along the great circle on the globe and the flat map
+- [x] Filter, camera, map type and the rest of the map stay as they are
+- [x] Still map in Studio, and the recorded position when the service can't be reached
+- [x] Guide, FAQ and AI prompts
+
 ## Story Steps
 
 Design: `docs/superpowers/specs/2026-12-15-story-steps-design.md`, plan: `docs/superpowers/plans/2026-12-16-story-steps.md`

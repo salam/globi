@@ -18,6 +18,7 @@ import { createAgentAPI, applyHostAttributes } from '../accessibility/agentInter
 import { exportSceneToJSON } from '../io/json.js';
 import { exportSceneToGeoJSON } from '../io/geojson.js';
 import { exportSceneToOBJ } from '../io/obj.js';
+import { LiveIss, issItems } from '../live/iss.js';
 
 const CONTROL_ICONS = {
   fullscreen: `
@@ -742,6 +743,10 @@ export class GlobiViewerElement extends HTMLElement {
   #ariaLiveEl = null;
   #describeDebounce = 0;
   #coordHud = null;
+  #liveIss = new LiveIss({
+    record: (track, timeMs) => this.#recordIss(track, timeMs),
+    move: (places) => this.#controller.moveMarkers(places),
+  });
   constructor() {
     super();
     this.#root = this.attachShadow({ mode: 'open' });
@@ -835,6 +840,7 @@ export class GlobiViewerElement extends HTMLElement {
 
   connectedCallback() {
     this.tabIndex = this.tabIndex >= 0 ? this.tabIndex : 0;
+    const before = this.#controller && { scene: this.exportScene(), camera: this.getCameraState() };
     this.#controller = new GlobeController({
       container: this.#stage,
       locale: this.getAttribute('language') ?? 'en',
@@ -959,6 +965,10 @@ export class GlobiViewerElement extends HTMLElement {
         const parsed = typeof sceneAttr === 'string' ? JSON.parse(sceneAttr) : sceneAttr;
         this.setScene(parsed);
       } catch (_) { /* invalid JSON — ignore */ }
+    } else if (before?.scene.live) {
+      // A live map goes on when the viewer is put back into the page
+      this.setScene(before.scene);
+      this.flyTo({ lat: before.camera.centerLat, lon: before.camera.centerLon }, { zoom: before.camera.zoom });
     }
 
     const observer = new ResizeObserver((entries) => {
@@ -973,6 +983,7 @@ export class GlobiViewerElement extends HTMLElement {
 
   disconnectedCallback() {
     this._resizeObserver?.disconnect();
+    this.#liveIss.stop();
     this.#stopFocusAnimation();
     this.#attributionManager.dispose();
 
@@ -1635,8 +1646,10 @@ export class GlobiViewerElement extends HTMLElement {
 
         row.append(symbolNode, labelNode);
         row.addEventListener('click', () => {
-          this.#animateFocusTo({ lat: marker.lat, lon: marker.lon }, { durationMs: 800 });
-          dispatchCustomEvent(this, 'markerClick', marker);
+          // The space station has moved since
+          const current = this.#currentScene.markers.find(({ id }) => id === marker.id) ?? marker;
+          this.#animateFocusTo({ lat: current.lat, lon: current.lon }, { durationMs: 800 });
+          dispatchCustomEvent(this, 'markerClick', current);
           this.#peekLegendItem(marker.id);
         });
         this.#legend.appendChild(row);
@@ -2098,7 +2111,38 @@ export class GlobiViewerElement extends HTMLElement {
         { durationMs: 1200, zoomArc: true }
       );
     }
+    this.#followIss(result);
     return result;
+  }
+
+  // Studio shows a still map: live positions would look like edits and get in their way
+  #followIss(scene) {
+    this.#liveIss.stop();
+    if (scene.live === 'iss' && this.isConnected && !this.closest('#studio')) this.#liveIss.start();
+  }
+
+  #recordIss(track, timeMs) {
+    const before = this.#currentScene;
+    const { scene, redrawn } = this.#controller.updateItems(issItems(before, track, timeMs));
+    this.#currentScene = scene;
+    if (scene.dataSources.length > before.dataSources.length) this.#updateAttribution(scene);
+    if (!redrawn) return;
+    this.#renderLegend(scene);
+    applyHostAttributes(this, scene, this.#viewStateQuery);
+    this.#reapplyFilters();
+  }
+
+  // Puts the filters and the search of the reader back on a map that was drawn again
+  #reapplyFilters() {
+    if (this.#markerFilterSelect.value !== 'all') this.#applyMarkerFilter(this.#markerFilterSelect.value);
+    const { timeRange } = this.#currentScene;
+    if (timeRange && (this.#timeFromInput.value !== timeRange.min || this.#timeToInput.value !== timeRange.max)) {
+      this.#applyTimeFilter();
+    }
+    if (this.#activeSearchIds) {
+      this.#controller.filterCallouts(this.#activeSearchIds);
+      this.#updateLegendFilter(this.#activeSearchIds);
+    }
   }
 
   setStudioOptions(opts) {

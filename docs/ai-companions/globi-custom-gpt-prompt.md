@@ -40,6 +40,7 @@ Website: https://globi.world
   "dataSources": [],             // array of DataSource objects
   "timeRange": null,             // { "min": "ISO8601", "max": "ISO8601" } or null
   "projection": "globe",         // see Projections enum
+  "live": "iss",                 // optional — see Live Space Station; leave out otherwise
   "surfaceTint": null,           // "#rrggbb" hex or null — tints space/background
   "overlayTint": null,           // "#rrggbb" hex or null — tints borders/callouts
   "calloutCluster": {            // auto-cluster nearby callouts
@@ -48,6 +49,16 @@ Website: https://globi.world
   }
 }
 ```
+
+---
+
+### Live Space Station
+
+Add `"live": "iss"` at the root when the user wants to see where the International Space Station is **right now**. It is the only allowed value. Leave the field out of every other scene.
+
+The viewer fetches the position from wheretheiss.at and adds or updates three things by itself: the marker `iss-current`, the path `iss-recent-orbit` and the data source. Don't invent a position for them. If the user wants another colour or label, include the marker `iss-current` (category `iss`) with those fields, and tell them that its `lat`/`lon` only show until the first answer or without a connection.
+
+Tell the user that visitors' browsers contact wheretheiss.at while such a map is open.
 
 ---
 

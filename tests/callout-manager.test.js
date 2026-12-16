@@ -437,3 +437,47 @@ test('CalloutManager filterCallouts dims badge when no members match', () => {
   const badgeData = manager.getCalloutData().get('cluster_0');
   assert.ok(badgeData.line.material.opacity < 0.2, 'badge line should be dimmed');
 });
+
+test('CalloutManager moveMarkers moves label, line and the side of the planet', async () => {
+  const { JSDOM } = await import('jsdom');
+  globalThis.document = new JSDOM('<!DOCTYPE html><body></body>').window.document;
+  try {
+    const manager = new CalloutManager();
+    const group = new Group();
+    const cluster = { _clusterId: 'c', _clusterSize: 2, _clusterCenter: { lat: 50, lon: 50 } };
+    manager.update(group, [
+      { id: 'm1', lat: 0, lon: -90, alt: 0, name: { en: 'A' }, calloutMode: 'always' },
+      { id: 'm2', lat: 50, lon: 50, alt: 0, name: { en: 'B' }, calloutMode: 'always', ...cluster, _clusterIndex: 0 },
+      { id: 'm3', lat: 0, lon: -90, alt: 0, name: { en: 'C' }, calloutMode: 'hover' },
+    ], 'en', { zoom: 2 });
+    class FakeCSS2D { constructor(el) { this.element = el; this.position = new Vector3(); this.userData = {}; this.visible = true; } }
+    const labels = new Map(manager.createCSS2DLabels(FakeCSS2D).map(({ id, object }) => [id, object]));
+    manager.filterCallouts(['m2']);
+    const data = manager.getCalloutData();
+    const { line } = data.get('m1');
+    const { geometry } = line;
+    const length = labels.get('m1').position.length();
+    const clustered = labels.get('m2').position.clone();
+    const look = () => manager.updateVisibility(new Vector3(0, 0, 3), new Quaternion());
+    look();
+    assert.equal(line.visible, true);
+
+    const place = { lat: 0, lon: 90, alt: 0 };
+    manager.moveMarkers(new Map([['m1', place], ['m2', place], ['m3', place], ['unknown', place]]));
+    assert.equal(data.get('m1').line.geometry, geometry, 'nothing is built again');
+    const far = { x: 0, y: 0, z: -length };
+    assert.ok(labels.get('m1').position.distanceTo(far) < 1e-9, 'as far from the surface as before');
+    const { array, version } = geometry.getAttribute('position');
+    assert.ok(new Vector3().fromArray(array, 0).distanceTo({ x: 0, y: 0, z: -1 }) < 1e-6);
+    assert.ok(new Vector3().fromArray(array, 3).distanceTo(far) < 1e-6);
+    assert.ok(version > 0, 'sent to the graphics card');
+    assert.ok(geometry.boundingSphere.containsPoint(new Vector3(0, 0, -1)), 'or three.js leaves the line out');
+    assert.ok(line.material.opacity < 0.2, 'still faded by the search');
+    assert.deepEqual(labels.get('m2').position, clustered, 'labels of a group stay');
+    look();
+    assert.equal(line.visible, false, 'behind the planet');
+    assert.equal(labels.get('m1').visible, false);
+  } finally {
+    delete globalThis.document;
+  }
+});
