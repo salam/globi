@@ -113,6 +113,33 @@ describe('Studio follows changes made in the viewer (BUG39f)', () => {
     assert.equal(input().value, '33');
   });
 
+  // BUG100
+  it('flies to the starting view when a map is opened, not on every edit', async () => {
+    const camera = { lat: 47, lon: 8, zoom: 2 };
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true, value: { clipboard: { readText: async () => JSON.stringify({ ...SCENE, camera }) } },
+    });
+    const saved = [];
+    globalThis.Blob = class { constructor([text]) { saved.push(JSON.parse(text)); } };
+    globalThis.URL.createObjectURL = () => 'blob:';
+    const flights = [];
+    viewer.flyTo = (target) => flights.push(target);
+
+    document.querySelector('#menu-bar [data-action="newFromClipboard"]').click();
+    await new Promise((resolve) => { setTimeout(resolve); });
+    assert.deepEqual(flights, [camera]);
+
+    editInStudio();
+    undo();
+    redo();
+    assert.deepEqual(flights, [camera]);
+    assert.equal(viewer.exportScene().theme, 'grayscale-flat');
+
+    window.HTMLAnchorElement.prototype.click = () => {};
+    press('s', { ctrlKey: true });
+    assert.deepEqual(saved.at(-1).camera, camera, 'it stays in the file');
+  });
+
   it('does not add an undo step when nothing changed', () => {
     window.globi.updateMarker('missing', { lat: 1 });
     window.globi.removeArc('missing');
