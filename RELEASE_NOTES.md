@@ -16,6 +16,8 @@
 * The All Capitals and Wireframe Earth examples show all capitals again, and no longer need an outside service
 * Some capitals are now in the right place (e.g. Grenada), and all 193 UN members are listed
 * The Vessel Tracking, Naval Vessels and Civil Shipping examples show their ships again on globi.world
+* Country borders and land shapes also show when you load Globi from npm or unpkg
+* The npm package is much smaller, as it no longer contains the planet pictures; host them yourself under `/assets/textures/`
 * Homepage: the demo globes also stay visible when you switch planets in map view
 * Homepage: all seven languages are fully translated again, with the sponsor links kept
 * Community: deleted globes go to a recycle bin and can be restored for 30 days

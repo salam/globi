@@ -1,6 +1,6 @@
 {
   "name": "globi-viewer",
-  "version": "1.0.0",
+  "version": "1.0.11",
   "type": "module",
   "description": "Lightweight, interactive 3D globe and flat-map visualization for the browser. Supports 13 celestial bodies, markers, paths, arcs, regions, and animations.",
   "license": "MIT",
@@ -27,6 +27,7 @@
   "files": [
     "dist/",
     "src/",
+    "assets/ne_110m_countries.geojson",
     "LICENSE"
   ],
   "scripts": {

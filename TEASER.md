@@ -24,7 +24,7 @@ Static maps don't hold modern attention and Mapbox-style stacks are too heavy fo
 
 ## What's shipped (evidence, not adjectives)
 
-- **v1.0.10** live on npm/unpkg · releases roughly every few days (see `RELEASE_NOTES.md`).
+- **v1.0.11** on npm/unpkg (see `RELEASE_NOTES.md`).
 - **13 celestial bodies** with NASA/ESA textures, per-body atmosphere, axial tilt, ring systems.
 - **5 visual themes**, **3 flat-map projections**, keyframe animation engine.
 - **WYSIWYG Studio editor** with scene graph, inline property editing, drag-to-reorder, context menus, keyboard shortcuts.
