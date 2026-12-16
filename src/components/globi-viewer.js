@@ -9,6 +9,7 @@ import { groupMarkersByFilter } from './legendGrouping.js';
 import { computeNorthArrowState, computeScaleBar, chooseScaleKilometers } from './navigationHud.js';
 import { getThemePalette, VALID_THEMES } from '../renderer/themePalette.js';
 import { AttributionManager } from '../renderer/attributionManager.js';
+import { studioName, studioTarget } from './studioAddress.js';
 import { resolveNavigationHudVisibility } from './viewerUiInteractions.js';
 import { ViewStateQuery } from '../accessibility/viewStateQuery.js';
 import { ContextMenu } from '../accessibility/contextMenu.js';
@@ -714,6 +715,8 @@ export class GlobiViewerElement extends HTMLElement {
   #viewerUi = resolveViewerUiConfig();
   #celestialPresets = listCelestialPresets();
   #currentScene = null;
+  #hasScene = false;
+  #studioAddressDone = false;
   #sceneLoadedFired = false;
   #inspectMode = false;
   #legendVisible = false;
@@ -969,9 +972,11 @@ export class GlobiViewerElement extends HTMLElement {
 
     observer.observe(this);
     this._resizeObserver = observer;
+    window.addEventListener('hashchange', this.#onHashChange);
   }
 
   disconnectedCallback() {
+    window.removeEventListener('hashchange', this.#onHashChange);
     this._resizeObserver?.disconnect();
     this.#stopFocusAnimation();
     this.#attributionManager.dispose();
@@ -1944,6 +1949,22 @@ export class GlobiViewerElement extends HTMLElement {
     }
   }
 
+  #onHashChange = () => {
+    this.#studioAddressDone = false;
+    this.#openStudioFromAddress();
+  };
+
+  /** Opens Studio if the page address names this globe, once the page has given it a scene. */
+  #openStudioFromAddress() {
+    if (!this.#hasScene || this.#studioAddressDone || window.__studioOverlay) return;
+    if (studioTarget() !== studioName(this)) return;
+    this.#studioAddressDone = true;
+    // Pages often move the camera right after setScene()
+    setTimeout(() => {
+      if (this.isConnected && studioTarget() === studioName(this)) this.openStudio();
+    });
+  }
+
   /** Opens this viewer's scene in Globi Studio, on top of the page. */
   async openStudio() {
     const scene = this.#controller.getScene();
@@ -2098,6 +2119,8 @@ export class GlobiViewerElement extends HTMLElement {
         { durationMs: 1200, zoomArc: true }
       );
     }
+    this.#hasScene = true;
+    this.#openStudioFromAddress();
     return result;
   }
 

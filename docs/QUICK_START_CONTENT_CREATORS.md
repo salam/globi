@@ -115,6 +115,7 @@ For more advanced editing, use Globi Studio — a Figma-style WYSIWYG editor wit
 - Select an arc and drag its orange handle up or down to make the arc higher or flatter
 - With nothing selected, the panel on the right shows the current zoom and position. Click a value to make it the starting view
 - Closing Studio asks first if you have unsaved changes. If you discard them, your original globe comes back
+- Reloading the page keeps Studio open, with your changes and the view. Your browser may still warn you first. Save to a file before you close the tab, because then the changes are gone
 - Press **Space** to toggle preview mode (hides all editor UI)
 
 ## 7) Current limits

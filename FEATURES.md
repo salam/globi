@@ -265,6 +265,8 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] Homepage button "Try the Editor" opens Studio with the first globe on the page (seven languages)
 - [x] Public `openStudio()` method on `<globi-viewer>`
 - [x] Studio is part of the website build (`_site/studio/`)
+- [x] Page address `#!studio=<id of the globe>` while Studio is open: reload, links and the Back button work
+- [x] Changes and view in Studio survive a reload, also in standalone Studio (kept in the browser tab)
 - [x] Animation engine easing support (named presets + cubic-bezier via Newton-Raphson)
 - [x] Visibility time ranges in scene schema (markers, arcs, paths)
 - [x] Camera animation array in scene schema

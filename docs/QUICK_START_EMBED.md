@@ -116,6 +116,8 @@ Viewer UI options:
 
 Let visitors edit the globe:
 - `openStudio()` opens the globe in Globi Studio on top of your page, for example when a button is clicked
+- A link that ends in `#!studio=my-map` opens Studio directly, if your globe has `id="my-map"`. Give each globe an `id`; without one, Globi counts the globes on the page (`#!studio=1`)
+- If your site keeps its own page address after the `#` (such as `#/maps/5`), Globi leaves it alone, and Studio closes on a reload
 - It needs the `studio/` folder or `globi-studio.js` from Globi on the same server as the Globi script
 
 Available built-ins:

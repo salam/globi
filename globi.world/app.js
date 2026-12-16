@@ -1,5 +1,6 @@
 import { registerGlobiViewer } from '../src/components/globi-viewer.js';
 import { connectStudioButton } from './studio-button.js';
+import { studioTarget } from '../src/components/studioAddress.js';
 import { loadIssRealtimeExample } from '../src/examples/loaders.js';
 
 /* ─────────────────────────────────────────────
@@ -1117,7 +1118,7 @@ const THEME_SEPIA = { fg: '#5a4a2f', bg: 'rgba(245, 240, 225, 0.95)', border: 'r
 
 const HORMUZ_CENTER = { lat: 26.56, lon: 56.25 };
 const HORMUZ_ZOOM = 2.7;
-let hormuzIntro = null; // { timer, endsAt } once the globe has its scene
+let hormuzIntro = null; // { timer, endsAt } once the globe has started
 
 async function initHormuz(viewer) {
   viewer.setScene(hormuzScene);
@@ -1140,10 +1141,7 @@ async function initHormuz(viewer) {
 
 /** Studio copies what the globe shows, so load it if needed and skip to the end of the dolly shot. */
 function settleHormuz(viewer) {
-  if (!hormuzIntro) {
-    lazyObserver.unobserve(viewer);
-    initHormuz(viewer);
-  }
+  if (!startedViewers.has(viewer.id)) startViewer(viewer);
   if (performance.now() < hormuzIntro.endsAt) {
     clearTimeout(hormuzIntro.timer);
     viewer.flyTo(HORMUZ_CENTER, { zoom: HORMUZ_ZOOM, durationMs: 0 });
@@ -1291,17 +1289,19 @@ const viewerConfigs = {
   'viewer-iss': initISS,
 };
 
+const startedViewers = new Set();
+
+function startViewer(viewer) {
+  lazyObserver.unobserve(viewer);
+  startedViewers.add(viewer.id);
+  viewerConfigs[viewer.id](viewer);
+}
+
 const lazyObserver = new IntersectionObserver(
   entries => {
     entries.forEach(entry => {
       if (!entry.isIntersecting) return;
-      const viewer = entry.target;
-      const id = viewer.id;
-      const initFn = viewerConfigs[id];
-      if (initFn) {
-        lazyObserver.unobserve(viewer);
-        initFn(viewer);
-      }
+      if (!startedViewers.has(entry.target.id)) startViewer(entry.target);
     });
   },
   { rootMargin: '200px' },
@@ -1311,6 +1311,17 @@ Object.keys(viewerConfigs).forEach(id => {
   const el = document.getElementById(id);
   if (el) lazyObserver.observe(el);
 });
+
+/** The address can name a globe further down, e.g. #!studio=viewer-iss. It opens once it has its scene. */
+function loadGlobeForStudio() {
+  const id = studioTarget();
+  if (!Object.hasOwn(viewerConfigs, id)) return;
+  const viewer = document.getElementById(id);
+  if (id === 'viewer-hormuz') settleHormuz(viewer);
+  else if (!startedViewers.has(id)) startViewer(viewer);
+}
+loadGlobeForStudio();
+window.addEventListener('hashchange', loadGlobeForStudio);
 
 connectStudioButton(
   document.getElementById('open-studio'),

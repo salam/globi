@@ -2,6 +2,7 @@
 import { registerGlobiViewer } from '../src/components/globi-viewer.js';
 registerGlobiViewer();
 import { readScene } from './state/sessionTransfer.js';
+import { readDraft, writeDraft } from './state/draft.js';
 import { exportSceneToGeoJSON } from '../src/io/geojson.js';
 import { showModal } from './components/modal.js';
 import { EditorStore } from './state/editorStore.js';
@@ -64,13 +65,19 @@ export async function boot() {
 
   // Load scene from sessionStorage, else from the overlay's viewer, or create empty
   const transferred = await readScene();
-  let scene = transferred || overlay?.viewer.exportScene?.() || EMPTY_SCENE;
+  // After a reload: the changes and the view. Without changes the page's own map is newer.
+  const draftName = overlay?.name ?? '';
+  const draft = !overlay && transferred ? null : readDraft(draftName);
+  const draftScene = draft?.isEdited || !overlay ? draft?.scene : null;
+  let scene = draftScene || transferred || overlay?.viewer.exportScene?.() || EMPTY_SCENE;
 
   // Extract embedded camera state (set by viewer on Open Studio)
-  const _initialCameraState = scene._cameraState || null;
+  const _initialCameraState = draft?.camera || scene._cameraState || null;
   delete scene._cameraState;
 
   let isDirty = false;
+  // Stays true after saving to a file: the page doesn't have the changes
+  let isEdited = draft?.isEdited ?? false;
 
   function setDirty(value) {
     isDirty = value;
@@ -84,9 +91,17 @@ export async function boot() {
         e.returnValue = '';
       }
     }, { signal });
+
+    const keepForReload = () => writeDraft(draftName, { scene, camera: viewer?.getCameraState?.() ?? null, isDirty, isEdited });
+    window.addEventListener('pagehide', keepForReload, { signal });
+    // Phones can drop a page in the background without any pagehide
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') keepForReload();
+    }, { signal });
   }
 
   // State
+  if (draft?.isDirty) setDirty(true);
   const editorStore = new EditorStore();
   const undoRedo = new UndoRedo(50);
   undoRedo.push(scene);
@@ -219,6 +234,7 @@ export async function boot() {
 
   function recordScene(newScene) {
     scene = newScene;
+    isEdited = true;
     setDirty(true);
     undoRedo.push(scene);
   }

@@ -1,5 +1,10 @@
 # Release Notes
 
+## Version 1.0.13 (Wed, Dec 16 17:43)
+
+* Reloading the page keeps Studio open, with your changes and the view you had
+* You can link straight to a map in Studio: add `#!studio=` and the id of the globe to the page address, for example `https://globi.world/#!studio=viewer-hormuz`
+
 ## Version 1.0.12 (Wed, Dec 16 07:21)
 
 * Country borders and land shapes also show when you load Globi from npm or unpkg

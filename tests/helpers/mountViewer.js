@@ -5,7 +5,7 @@ import { ThreeGlobeRenderer } from '../../src/renderer/threeGlobeRenderer.js';
 
 const noop = () => {};
 
-const { window } = new JSDOM('<!DOCTYPE html><body></body>', { pretendToBeVisual: true });
+const { window } = new JSDOM('<!DOCTYPE html><body></body>', { pretendToBeVisual: true, url: 'http://localhost/' });
 const ctx = new Proxy({}, { get: (target, key) => target[key] ?? noop, set: () => true });
 window.HTMLCanvasElement.prototype.getContext = (type) => (type === '2d' ? ctx : null);
 for (const [key, value] of Object.entries({
