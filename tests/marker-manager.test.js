@@ -209,8 +209,8 @@ function stationOverDateLine(t, nowMs) {
   return { manager, group, station: group.children.find((c) => c.userData.markerId === 'iss-current') };
 }
 
-// BUG92: halfway from 170° to -170° is 180°, not 0° on the other side of the planet
-test('BUG92: the space station takes the short way over the 180th meridian', (t) => {
+// BUG99: halfway from 170° to -170° is 180°, not 0° on the other side of the planet
+test('BUG99: the space station takes the short way over the 180th meridian', (t) => {
   const { group, station } = stationOverDateLine(t, 1_300_000);
   assert.ok(station.position.x < -0.999, `expected x near -1, got ${station.position.x}`);
   for (const ring of group.children.filter((c) => c.userData.isPulseRing)) {
