@@ -9,6 +9,8 @@
 * Community: globes with likes can now be deleted permanently
 * Community: every username is now unique, and you see a clear message if a name is already taken
 * Community: private globes can only be remixed by their author
+* Community: new people can now sign up by entering their email address and the code they receive
+* Community: globe pages are protected against harmful code hidden in titles or links
 
 ## Version 1.0.11 (Tue, Dec 15 19:38)
 
