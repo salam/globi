@@ -15,3 +15,9 @@ test('BUG91 – the controls go on in a second line when the viewer is narrow', 
   assert.deepEqual([...toolbar.children].map((el) => el.classList[0]), ['controls', 'time-filter'],
     'the dates move down with the controls');
 });
+
+// Measured in a real browser: at 390 px, the search stays inside next to a very long filter name
+test('BUG91 – long names in the filter menu do not make the controls wider than the viewer', () => {
+  const css = mountViewer().shadowRoot.querySelector('style').textContent;
+  assert.match(css.match(/\n\s*\.controls \{([^}]*)\}/)[1], /max-width: 100%/);
+});

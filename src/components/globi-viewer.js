@@ -98,6 +98,7 @@ const TEMPLATE = `
     .controls {
       display: flex;
       flex-wrap: wrap; /* BUG91 */
+      max-width: 100%;
       justify-content: flex-end;
       gap: 8px;
       min-height: 34px;
