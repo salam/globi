@@ -135,6 +135,15 @@ describe('Studio follows changes made in the viewer (BUG39f)', () => {
     assert.deepEqual(flights, [camera]);
     assert.equal(viewer.exportScene().theme, 'grayscale-flat');
 
+    let drawn = 0;
+    viewer.addEventListener('sceneChange', () => { drawn += 1; });
+    press(' ');
+    assert.ok(document.querySelector('.studio.preview'));
+    press(' ');
+    assert.equal(document.querySelector('.studio.preview'), null);
+    assert.equal(drawn, 1, 'the map is drawn again after the preview');
+    assert.deepEqual(flights, [camera]);
+
     window.HTMLAnchorElement.prototype.click = () => {};
     press('s', { ctrlKey: true });
     assert.deepEqual(saved.at(-1).camera, camera, 'it stays in the file');
