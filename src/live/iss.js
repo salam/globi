@@ -168,7 +168,9 @@ export function issItems(scene, { waypoints, velocityKmh }, timeMs) {
       ...recorded,
       ...(Object.values(name ?? {}).some(Boolean) ? { name } : {}),
       ...{ lat, lon, alt, description, category, timestamp },
-      callout: '', // often holds a time as well
+      // These often hold a time as well. Without a calloutLabel, the label is the name.
+      callout: '',
+      calloutLabel: {},
       velocityKmh: marker.velocityKmh,
       // The viewer moves the station, so that copies of the map show one moment
       orbitWaypoints: null,

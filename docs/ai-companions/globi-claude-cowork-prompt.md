@@ -58,7 +58,7 @@ Website: https://globi.world
 
 Add `"live": "iss"` at the root when the user wants to see where the International Space Station is **right now**. It is the only allowed value. Leave the field out of every other scene.
 
-The viewer fetches the position from wheretheiss.at and adds or updates three things by itself: the marker `iss-current`, the path `iss-recent-orbit` and the data source. Don't invent a position for them. If the user wants another colour or label, include the marker `iss-current` (category `iss`) with those fields and without `lat`/`lon`. It then shows as soon as its position is known.
+The viewer fetches the position from wheretheiss.at and adds or updates three things by itself: the marker `iss-current`, the path `iss-recent-orbit` and the data source. Don't invent a position for them. If the user wants another colour or name, include the marker `iss-current` (category `iss`) with those fields and without `lat`/`lon`. It then shows as soon as its position is known. Only if the scene already holds a real recorded position with its time, put that time into `calloutLabel`, e.g. `{ "en": "ISS on 16 Dec 2026, 10:48 UTC" }`: it shows while the service can't be reached, and gives way to the `name` once the station is live.
 
 Tell the user that visitors' browsers contact wheretheiss.at while such a map is open.
 

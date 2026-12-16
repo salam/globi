@@ -151,6 +151,29 @@ for (const projection of ['globe', 'equirectangular']) {
   });
 }
 
+for (const projection of ['globe', 'equirectangular']) {
+  test(`a label with the date of the recorded position goes once the station is live (${projection})`, async (t) => {
+    const { viewer, pass, service, station } = setUp(t);
+    const DATED = 'ISS on 16 Dec 2026, 10:48 UTC';
+    const labels = () => [...viewer.shadowRoot.querySelectorAll('.stage div')]
+      .filter((div) => !div.children.length && /ISS|Station/.test(div.textContent) && div.style.display !== 'none');
+    const texts = () => labels().map((div) => div.textContent);
+    service.down = true;
+    viewer.setScene({ ...RECORDED_MAP, projection, markers: [CITY, SHIP, { ...RECORDED, lat: 0, lon: 170, calloutLabel: { en: DATED, de: 'ISS am 16. Dez. 2026' } }] });
+    viewer.flyTo({ lat: 0, lon: 160 }, { zoom: 1 });
+    await pass(0);
+    assert.deepEqual(texts(), [DATED], 'while the service can not be reached');
+
+    service.down = false;
+    await pass(MINUTE);
+    assert.deepEqual(texts(), ['International Space Station']);
+    assert.ok(!JSON.stringify(station()).includes('Dez'), 'nor in a copy of the map');
+    const [div] = labels();
+    await pass(1000);
+    if (projection === 'globe') assert.equal(labels()[0], div, 'the map is drawn again only once');
+  });
+}
+
 test('a station that the author hid stays hidden, and the map is not drawn again for it', async (t) => {
   const { viewer, pass, label } = setUp(t);
   viewer.setScene({ ...MAP, markers: [CITY, { ...RECORDED, visible: false }], paths: [ORBIT] });

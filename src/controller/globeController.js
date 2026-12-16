@@ -149,6 +149,7 @@ export class GlobeController {
    * @param {{ markers: object[], paths: object[], dataSources: object[] }} changes
    * @returns {{ scene: object, redrawn: boolean }} the map on show, and whether all of it
    *   had to be drawn again, without its filters, because a marker or path is new
+   *   or has another label
    */
   updateItems(changes) {
     const before = this.#scene;
@@ -156,6 +157,7 @@ export class GlobeController {
     this.#scene = withItems(before, items);
     const isDrawn = (key) => items[key].every((next) => before[key].some((item) => (
       item.id === next.id && item.category === next.category && isShown(item) === isShown(next)
+      && JSON.stringify(item.calloutLabel) === JSON.stringify(next.calloutLabel)
     )));
     const redrawn = !(isDrawn('markers') && isDrawn('paths'));
     if (redrawn) this.#activeRenderer.renderScene(this.#scene);

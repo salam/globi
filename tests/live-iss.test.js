@@ -83,7 +83,7 @@ test('issItems keeps what the author chose, but no old place, date or orbit', ()
   const recorded = normalizeScene({
     markers: [{
       id: 'iss-current', lat: 9, lon: 9, name: { en: 'International Space Station', de: 'Raumstation' }, color: '#123456', calloutMode: 'hover', visible: false,
-      description: { en: 'Old', de: 'Alt' }, orbitWaypoints: [{}, {}], fetchedAtMs: 1, timestamp: '2025-01-01T00:00:00Z', callout: 'Time: 2025-01-01',
+      description: { en: 'Old', de: 'Alt' }, orbitWaypoints: [{}, {}], fetchedAtMs: 1, timestamp: '2025-01-01T00:00:00Z', callout: 'Time: 2025-01-01', calloutLabel: { en: 'ISS on 1 Jan 2025' },
     }],
     paths: [{ id: 'iss-recent-orbit', points: [{ lat: 9, lon: 9 }, { lat: 9, lon: 10 }], color: '#654321' }],
     dataSources: [{ id: 'station', name: 'ISS', shortName: 'ISS', url: 'https://wheretheiss.at/' }],
@@ -92,7 +92,7 @@ test('issItems keeps what the author chose, but no old place, date or orbit', ()
   assert.deepEqual([marker.name.de, marker.color, marker.calloutMode, marker.visible], ['Raumstation', '#123456', 'hover', false]);
   assert.deepEqual(marker.description, { en: 'Position on 16 Dec 2026, 10:42 UTC. Speed 27,600 km/h.' });
   assert.deepEqual([marker.lat, marker.category, marker.orbitWaypoints, marker.fetchedAtMs], [0, 'iss', null, null]);
-  assert.deepEqual([marker.timestamp, marker.callout], ['2026-12-16T10:42:00.000Z', '']);
+  assert.deepEqual([marker.timestamp, marker.callout, marker.calloutLabel], ['2026-12-16T10:42:00.000Z', '', {}]);
   assert.equal(path.color, '#654321');
   assert.equal(path.points.length, 3);
   assert.deepEqual(dataSources.map(({ id }) => id), ['station'], 'the same source under another id');
