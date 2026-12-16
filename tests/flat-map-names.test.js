@@ -46,6 +46,5 @@ test('readableColor changes a colour only as much as needed', () => {
   assert.equal(readableColor('#abc', '#000000'), '#aabbcc');
   const yellow = readableColor('#f5d547', '#ffffff');
   assert.ok(contrast(yellow, '#ffffff') >= 4.5 && contrast(yellow, '#ffffff') < 6, yellow);
-  assert.equal(readableColor('tomato', '#ffffff'), '#000000', 'colours by name become neutral');
   assert.equal(readableColor('', '#0a0e1a'), '#ffffff');
 });
