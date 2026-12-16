@@ -10,6 +10,7 @@ import { greatCircleArc, densifyPath } from '../math/geo.js';
 import { FlatMapTextureProjector } from './flatMapTextureProjector.js';
 import { getBodyLabels } from './bodyLabels.js';
 import { getThemePalette } from './themePalette.js';
+import { readableColor } from './readableColor.js';
 import { shownEntities } from '../scene/visibility.js';
 import { resolveTexturePaths } from './textureLoader.js';
 
@@ -23,6 +24,15 @@ function clamp(v, lo, hi) {
 function wrapLon(lon) {
   return ((lon + 180) % 360 + 360) % 360 - 180;
 }
+
+/** Half the size at which a marker is drawn, in canvas pixels. */
+function markerRadius({ visualType, assetUri, markerScale, size }) {
+  if (visualType === 'image' && assetUri) return Math.max(16, (markerScale || 0.014) * 1600) / 2;
+  return size || 6;
+}
+
+// Offsets and blur of the shadows that together outline a name
+const OUTLINE = ['1px 1px 0', '1px -1px 0', '-1px 1px 0', '-1px -1px 0', '0 0 2px', '0 0 3px', '0 0 4px'];
 
 export class FlatMapRenderer {
   // --- private state ---
@@ -499,7 +509,7 @@ export class FlatMapRenderer {
   }
 
   #renderCallouts(scene) {
-    if (!this.#overlay) return;
+    if (!this.#overlay || !this.#palette) return;
     while (this.#overlay.firstChild) this.#overlay.removeChild(this.#overlay.firstChild);
 
     const markers = this.#shown(scene?.markers);
@@ -528,19 +538,20 @@ export class FlatMapRenderer {
       const h = this.#canvas ? this.#canvas.height : 0;
       if (px < -100 || px > w + 100 || py < -100 || py > h + 100) continue;
 
-      const color = marker.color || '#e8f0ff';
+      // The name stands just above the marker, with an outline in the colour of the background
+      const background = this.#palette.backgroundFlat;
       const div = document.createElement('div');
       div.textContent = label;
       div.style.cssText = `
         position: absolute;
         left: ${px / this.#dpr}px;
-        top: ${(py / this.#dpr) - 16}px;
-        transform: translateX(-50%);
+        top: ${(py - markerRadius(marker)) / this.#dpr - 1}px;
+        transform: translate(-50%, -100%);
         font-size: 11px;
-        color: ${color};
+        color: ${readableColor(marker.color || '#e8f0ff', background)};
         white-space: nowrap;
         pointer-events: none;
-        text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+        text-shadow: ${OUTLINE.map((offset) => `${offset} ${background}`).join(', ')};
       `;
       // Screen readers read labels that wait for the pointer or a click as well
       if (mode !== 'always' && !isOpen) div.style.opacity = '0';
@@ -804,8 +815,7 @@ export class FlatMapRenderer {
       if (marker.visualType === 'image' && marker.assetUri) {
         const entry = this.#loadMarkerImage(marker.assetUri);
         if (entry.loaded) {
-          const scale = marker.markerScale || 0.014;
-          const size = Math.max(16, scale * 1600);
+          const size = markerRadius(marker) * 2;
           ctx.drawImage(entry.img, px - size / 2, py - size / 2, size, size);
         } else {
           // Fallback dot while loading
@@ -815,7 +825,7 @@ export class FlatMapRenderer {
           ctx.fill();
         }
       } else {
-        const radius = marker.size || 6;
+        const radius = markerRadius(marker);
         ctx.fillStyle = marker.color || '#e44';
         ctx.beginPath();
         ctx.arc(px, py, radius, 0, Math.PI * 2);

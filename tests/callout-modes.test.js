@@ -26,8 +26,8 @@ function open(t, projection, { markers = [HOVER, HOVER_2, CLICK, CLICK_2, ALWAYS
   viewer.flyTo({ lat: 0, lon: 0 }, { zoom: 1 });
   draw();
 
-  // On the flat map a label stands 16 px above its marker; "Always" is 30 degrees south
-  const perDegree = (Number.parseFloat(label(viewer, 'Always')?.style.top) + 16 - CENTER[1]) / 30;
+  // On the flat map a label stands 7 px above its marker; "Always" is 30 degrees south
+  const perDegree = (Number.parseFloat(label(viewer, 'Always')?.style.top) + 7 - CENTER[1]) / 30;
 
   const send = (type, [clientX, clientY], { button = 0, ...more } = {}, target = stage) => {
     const event = new window.MouseEvent(type, { bubbles: true, clientX, clientY, button });
