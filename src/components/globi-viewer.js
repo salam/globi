@@ -733,6 +733,7 @@ export class GlobiViewerElement extends HTMLElement {
   #searchDebounce = 0;
   #legendItems = new Map();
   #activeSearchIds = null;
+  #usedFilters = new Set(); // 'category', 'dates' and 'search', the last used at the end
   #timeFilterWrap;
   #timeFromInput;
   #timeToInput;
@@ -813,11 +814,16 @@ export class GlobiViewerElement extends HTMLElement {
     });
 
     this.#markerFilterSelect.addEventListener('change', () => {
+      this.#noteFilter('category');
       this.#applyMarkerFilter(this.#markerFilterSelect.value);
     });
 
-    this.#timeFromInput.addEventListener('change', () => this.#applyTimeFilter());
-    this.#timeToInput.addEventListener('change', () => this.#applyTimeFilter());
+    for (const input of [this.#timeFromInput, this.#timeToInput]) {
+      input.addEventListener('change', () => {
+        this.#noteFilter('dates');
+        this.#applyTimeFilter();
+      });
+    }
 
     this.#compass.addEventListener('click', () => {
       if (this.#controller) {
@@ -857,6 +863,8 @@ export class GlobiViewerElement extends HTMLElement {
       this.#renderLegend(scene);
       this.#renderMarkerFilter(scene);
       this.#renderTimeFilter(scene);
+      this.#usedFilters.delete('category');
+      this.#usedFilters.delete('dates');
       this.#syncCelestialSelection(scene.planet?.id);
       this.#updateProjectionButton();
       this.#updateNavigationHud();
@@ -1256,7 +1264,12 @@ export class GlobiViewerElement extends HTMLElement {
     }
   }
 
-  #applyMarkerFilter(value) {
+  #noteFilter(name) {
+    this.#usedFilters.delete(name);
+    this.#usedFilters.add(name);
+  }
+
+  #applyMarkerFilter(value, options) {
     if (!this.#controller) return;
     const scene = this.#currentScene ?? this.#controller.getScene();
     const filters = scene?.filters ?? [];
@@ -1307,7 +1320,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#controller.filterCallouts(matchingIds);
     this.#controller.filterArcs(matchingArcIds);
     this.#controller.filterPaths(matchingPathIds);
-    this.#updateLegendFilter(matchingIds);
+    this.#updateLegendFilter(matchingIds, options);
   }
 
   #renderTimeFilter(scene) {
@@ -1325,7 +1338,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#timeFilterWrap.classList.remove('filter-hidden');
   }
 
-  #applyTimeFilter() {
+  #applyTimeFilter(options) {
     if (!this.#controller) return;
     const scene = this.#currentScene ?? this.#controller.getScene();
     const markers = scene?.markers ?? [];
@@ -1352,7 +1365,7 @@ export class GlobiViewerElement extends HTMLElement {
 
     this.#controller.filterMarkers(matchingIds);
     this.#controller.filterCallouts(matchingIds);
-    this.#updateLegendFilter(matchingIds);
+    this.#updateLegendFilter(matchingIds, options);
   }
 
   #updateNavigationHud() {
@@ -1459,6 +1472,7 @@ export class GlobiViewerElement extends HTMLElement {
     const scene = this.#currentScene ?? this.#controller.getScene();
     const markers = shownEntities(scene?.markers);
     const q = (query ?? '').trim().toLowerCase();
+    this.#noteFilter('search');
 
     if (!q) {
       // Reset: show all callouts and legend items
@@ -1489,7 +1503,7 @@ export class GlobiViewerElement extends HTMLElement {
     }
   }
 
-  #updateLegendFilter(matchingIds) {
+  #updateLegendFilter(matchingIds, { scroll = true } = {}) {
     if (!matchingIds) {
       // Reset all legend items to full opacity and normal weight
       for (const [, row] of this.#legendItems) {
@@ -1507,7 +1521,7 @@ export class GlobiViewerElement extends HTMLElement {
       if (match && !firstMatch) firstMatch = row;
     }
     // Scroll legend to first matching item
-    if (firstMatch && this.#legend) {
+    if (scroll && firstMatch && this.#legend) {
       firstMatch.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }
@@ -2160,16 +2174,18 @@ export class GlobiViewerElement extends HTMLElement {
     this.#reapplyFilters();
   }
 
-  // Puts the filters and the search of the reader back on a map that was drawn again
+  // Puts the filters and the search of the reader back on a map that was drawn again, in
+  // the order in which they were used, as the last one wins. Without scrolling, as the
+  // reader did nothing just now.
   #reapplyFilters() {
-    if (this.#markerFilterSelect.value !== 'all') this.#applyMarkerFilter(this.#markerFilterSelect.value);
-    const { timeRange } = this.#currentScene;
-    if (timeRange && (this.#timeFromInput.value !== timeRange.min || this.#timeToInput.value !== timeRange.max)) {
-      this.#applyTimeFilter();
-    }
-    if (this.#activeSearchIds) {
-      this.#controller.filterCallouts(this.#activeSearchIds);
-      this.#updateLegendFilter(this.#activeSearchIds);
+    const options = { scroll: false };
+    for (const name of this.#usedFilters) {
+      if (name === 'category') this.#applyMarkerFilter(this.#markerFilterSelect.value, options);
+      if (name === 'dates') this.#applyTimeFilter(options);
+      if (name === 'search') {
+        this.#controller.filterCallouts(this.#activeSearchIds);
+        this.#updateLegendFilter(this.#activeSearchIds, options);
+      }
     }
   }
 

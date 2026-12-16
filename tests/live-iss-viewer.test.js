@@ -91,6 +91,56 @@ test('the chosen filter still hides its markers on the globe after an update', a
   }
 });
 
+const DATED_MAP = {
+  ...MAP,
+  timeRange: { min: '2026-01-01T00:00:00Z', max: '2026-12-31T00:00:00Z' },
+  markers: [{ ...CITY, timestamp: '2026-02-01T00:00:00Z' }, { ...SHIP, timestamp: '2026-08-01T00:00:00Z' }],
+};
+const opacities = ($) => [...$('.legend').querySelectorAll('.legend-item')].slice(0, 2).map((row) => row.style.opacity);
+
+test('a chosen category stays on a map with dates and times', async (t) => {
+  const { viewer, pass, $, label } = setUp(t);
+  viewer.setScene(DATED_MAP);
+  viewer.flyTo({ lat: 20, lon: 50 }, { zoom: 1 });
+  choose($('.marker-filter'), 'city');
+  await pass(0);
+  assert.equal(viewer.exportScene().markers.length, 3);
+  assert.deepEqual(opacities($), ['1', '0.2']);
+  assert.deepEqual([label('zrh').style.opacity, label('ship').style.opacity], ['1', '0.2']);
+});
+
+test('the filter used last stays when the station arrives', async (t) => {
+  const { viewer, pass, $ } = setUp(t);
+  const onlyLate = () => choose($('.time-from'), '2026-06-01');
+  const onlyCities = () => choose($('.marker-filter'), 'city');
+  for (const [steps, expected] of [[[onlyLate, onlyCities], ['1', '0.2']], [[onlyCities, onlyLate], ['0.2', '1']]]) {
+    viewer.setScene(DATED_MAP);
+    steps.forEach((step) => step());
+    assert.deepEqual(opacities($), expected);
+    await pass(0);
+    assert.equal(viewer.exportScene().markers.length, 3);
+    assert.deepEqual(opacities($), expected);
+  }
+  viewer.setScene(DATED_MAP);
+  await pass(0);
+  assert.deepEqual(opacities($), ['', ''], 'a new map starts without filters');
+});
+
+test('the page does not scroll when the station arrives', async (t) => {
+  const { viewer, pass, $ } = setUp(t);
+  const { scrollIntoView } = window.HTMLElement.prototype;
+  let scrolled = 0;
+  window.HTMLElement.prototype.scrollIntoView = () => { scrolled += 1; };
+  t.after(() => { window.HTMLElement.prototype.scrollIntoView = scrollIntoView; });
+  viewer.setScene(MAP);
+  $('.legend-toggle').click();
+  choose($('.marker-filter'), 'ship');
+  assert.equal(scrolled, 1, 'only for the reader');
+  await pass(0);
+  assert.equal(viewer.exportScene().markers.length, 3);
+  assert.equal(scrolled, 1);
+});
+
 test('a search stays, and does not move the globe when the station arrives', async (t) => {
   const { viewer, pass, $, label, service } = setUp(t);
   viewer.setScene(MAP);
