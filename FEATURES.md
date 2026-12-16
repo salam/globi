@@ -52,6 +52,7 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] Default to Earth when no base data is provided.
 - [x] Add planet/moon preset toggle (8 planets + 5 popular moons).
 - [x] Add rotation, zoom, pan for mouse/touch/keyboard.
+- [x] Pinch to zoom on trackpads (Chrome, Firefox, Edge, Safari) and touchscreens, on the globe and the flat map.
 - [x] Add surface-grab drag rotation (grab point tracks cursor, zoom-scaled sensitivity, no inertia).
 - [x] Add fullscreen toggle and ESC listener.
 - [x] Make renderer responsive to container size changes.

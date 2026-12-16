@@ -49,6 +49,7 @@ export class FlatMapRenderer {
   #pathFilter = null;
   #dirty = false;
   #lowRes = false;
+  #renderRafId = 0;
   #borderData = null;
   #loadedTextureUrl = null;
   #arcAnimStartTimes = new Map();
@@ -139,12 +140,12 @@ export class FlatMapRenderer {
   panBy(deltaLon, deltaLat) {
     this.#centerLon = wrapLon(this.#centerLon + deltaLon);
     this.#centerLat = clamp(this.#centerLat + deltaLat, -89.999, 89.999);
-    this.#render();
+    this.#scheduleRender();
   }
 
   zoomBy(deltaScale) {
     this.#zoom = clamp(this.#zoom + deltaScale, ZOOM_MIN, ZOOM_MAX);
-    this.#render();
+    this.#scheduleRender();
   }
 
   screenToLatLon(clientX, clientY) {
@@ -299,7 +300,7 @@ export class FlatMapRenderer {
   endDrag() {
     this.#lowRes = false;
     if (this.#textureProjector) this.#textureProjector.invalidate();
-    requestAnimationFrame(() => this.#render());
+    this.#scheduleRender();
   }
 
   setProjection(name) {
@@ -393,6 +394,15 @@ export class FlatMapRenderer {
       prevPx = px;
     }
     ctx.stroke();
+  }
+
+  /** BUG113: one gesture step moves the camera several times, but is drawn once. */
+  #scheduleRender() {
+    if (!this.#ctx || this.#renderRafId) return;
+    this.#renderRafId = requestAnimationFrame(() => {
+      this.#renderRafId = 0;
+      this.#render();
+    });
   }
 
   #render() {

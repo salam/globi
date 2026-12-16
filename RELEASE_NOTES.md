@@ -1,5 +1,15 @@
 # Release Notes
 
+## Version 1.0.13 (Wed, Dec 16 11:46)
+
+* Pinch with two fingers on your trackpad to zoom the globe smoothly, also in Safari
+* Pinch to zoom now works on phones, tablets and other touchscreens
+* On touchscreens, swiping on the globe now always moves the globe and no longer scrolls the page
+* Dragging next to the globe now turns it in the direction you drag
+* Map view: dragging next to the map no longer makes the view get stuck
+* Map view: zooming is smoother and uses less memory
+* Zooming near the date line (the Pacific) no longer makes the globe jump
+
 ## Version 1.0.12 (Wed, Dec 16 07:21)
 
 * Country borders and land shapes also show when you load Globi from npm or unpkg

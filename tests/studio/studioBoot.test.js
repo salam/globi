@@ -104,6 +104,147 @@ describe('Studio app inside the overlay', () => {
     overlay.close();
   });
 
+  // BUG111b: the second finger counted as a tap, and a cancelled touch kept dragging
+  describe('two fingers on the globe (BUG111b)', () => {
+    let viewer, overlay, reached;
+    beforeEach(async () => {
+      viewer = setupViewer('viewer');
+      viewer.setScene(SCENE);
+      viewer.screenToLatLon = (x, y) => ({ lat: y / 10, lon: x / 10 });
+      overlay = await openStudio(viewer);
+      reached = [];
+      for (const type of ['pointerdown', 'pointermove', 'pointerup']) viewer.addEventListener(type, (e) => reached.push(`${type} ${e.pointerId}`));
+      Object.assign(document.getElementById('viewport'), {
+        setPointerCapture() {}, releasePointerCapture() {}, hasPointerCapture: () => true,
+      });
+    });
+    afterEach(() => overlay.close());
+
+    const touch = (type, pointerId, clientX, clientY, primary = pointerId === 1) => {
+      const event = new dom.window.MouseEvent(`pointer${type}`, { bubbles: true, cancelable: true, clientX, clientY });
+      for (const [key, value] of Object.entries({ pointerId, pointerType: 'touch', isPrimary: primary })) {
+        Object.defineProperty(event, key, { value });
+      }
+      viewer.dispatchEvent(event);
+    };
+    /** The second finger stays put, so on its own it would look like a tap. */
+    const pinch = () => {
+      touch('down', 1, 100, 100);
+      touch('down', 2, 200, 100);
+      touch('move', 1, 60, 100);
+      touch('move', 1, 20, 100);
+      touch('up', 2, 200, 100);
+      touch('up', 1, 20, 100);
+    };
+    const selected = () => document.querySelectorAll('#scene-graph-dock .selected').length;
+
+    it('reach the viewer and leave the selection alone', () => {
+      press('a', { ctrlKey: true });
+      const before = selected();
+      assert.ok(before > 0);
+      pinch();
+      assert.equal(selected(), before);
+      assert.deepEqual(reached.slice(0, 2), ['pointerdown 1', 'pointerdown 2']);
+      touch('down', 1, 100, 100);
+      touch('up', 1, 100, 100);
+      assert.equal(selected(), 0, 'a single tap on the empty globe still deselects');
+    });
+
+    for (const [key, tool] of [['m', 'marker'], ['d', 'draw']]) {
+      it(`place nothing with the ${tool} tool`, () => {
+        press(key);
+        pinch();
+        pinch();
+        const { markers, paths } = viewer.exportScene();
+        assert.deepEqual([markers.length, paths.length], [1, 0]);
+        assert.deepEqual(reached.filter((entry) => entry.startsWith('pointerdown')), []);
+      });
+    }
+
+    const position = () => { const [{ lat, lon }] = viewer.exportScene().markers; return [lat, lon]; };
+
+    it('do not drag a marker', () => {
+      viewer.hitTest = () => ({ kind: 'marker', id: 'm1' });
+      pinch();
+      assert.deepEqual(position(), [52.5, 13.4]);
+      touch('down', 1, 100, 100);
+      touch('move', 1, 120, 100);
+      touch('up', 1, 120, 100);
+      assert.deepEqual(position(), [10, 12], 'one finger still does');
+    });
+
+    for (const [name, interrupt] of [
+      ['a second finger lands', () => touch('down', 2, 200, 100)],
+      ['the browser cancels the touch', () => touch('cancel', 1, 140, 100)],
+    ]) {
+      // BUG114: the item stayed where it was dragged to, with extra undo steps
+      it(`put a dragged marker back when ${name}, without an undo step`, () => {
+        viewer.hitTest = () => ({ kind: 'marker', id: 'm1' });
+        touch('down', 1, 100, 100);
+        touch('move', 1, 120, 100);
+        touch('up', 1, 120, 100);
+        press('z', { ctrlKey: true });
+        press('s', { ctrlKey: true });
+        assert.equal(overlay.isDirty, false);
+
+        touch('down', 1, 100, 100);
+        // More steps than the undo history holds
+        for (let i = 1; i <= 60; i++) touch('move', 1, 100 + i, 100);
+        assert.deepEqual(position(), [10, 16]);
+        interrupt();
+        touch('move', 1, 300, 300);
+        assert.deepEqual(position(), [52.5, 13.4]);
+        assert.equal(overlay.isDirty, false, 'nothing to save');
+        press('z', { ctrlKey: true });
+        assert.deepEqual(position(), [52.5, 13.4], 'nothing to undo');
+        press('z', { ctrlKey: true, shiftKey: true });
+        assert.deepEqual(position(), [10, 12], 'redo still works');
+      });
+    }
+
+    it('put a dragged arc height back', () => {
+      const arc = { id: 'a1', name: { en: 'Arc' }, start: { lat: 0, lon: 0 }, end: { lat: 10, lon: 10 }, maxAltitude: 0.5 };
+      viewer.setPreview = () => {};
+      viewer.projectPointToClient = () => ({ clientX: 100, clientY: 100 });
+      overlay.close();
+      viewer.setScene({ ...SCENE, arcs: [arc] });
+      return openStudio(viewer).then((opened) => {
+        overlay = opened;
+        Object.assign(document.getElementById('viewport'), {
+          setPointerCapture() {}, releasePointerCapture() {}, hasPointerCapture: () => true,
+        });
+        viewer.hitTest = () => ({ kind: 'arc', id: 'a1' });
+        touch('down', 1, 300, 300);
+        touch('up', 1, 300, 300);
+        const height = () => viewer.exportScene().arcs[0].maxAltitude;
+        touch('down', 1, 100, 100);
+        touch('move', 1, 100, 60);
+        assert.equal(height(), 0.7);
+        touch('down', 2, 200, 100);
+        assert.equal(height(), 0.5);
+        press('z', { ctrlKey: true });
+        assert.equal(height(), 0.5);
+      });
+    });
+
+    // The tool forgot the gesture as soon as its first finger lifted
+    it('stay with the tool until the last finger lifts', () => {
+      press('m');
+      touch('down', 1, 100, 100);
+      touch('down', 2, 200, 100);
+      touch('up', 1, 100, 100);
+      touch('down', 3, 100, 100);
+      touch('up', 3, 100, 100);
+      touch('up', 2, 200, 100);
+      assert.deepEqual(reached.filter((entry) => entry.startsWith('pointerdown')), []);
+      assert.equal(viewer.exportScene().markers.length, 1);
+      press('v');
+      touch('down', 1, 100, 100);
+      assert.deepEqual(reached.slice(-1), ['pointerdown 1'], 'the next touch is free again');
+      touch('up', 1, 100, 100);
+    });
+  });
+
   // BUG36c: the cached app.js module does not run its auto-boot a second time
   it('boots once per open when reopened (BUG36c)', async () => {
     const viewer = setupViewer('viewer');

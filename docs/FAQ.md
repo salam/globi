@@ -33,6 +33,9 @@ Yes. Use marker `visualType: "text"` and set the marker `name`. The label is ren
 ## Can I add moving objects?
 Yes. Use animations with keyframes and `loop: true/false`.
 
+## How do I turn and zoom the globe?
+Drag to turn it. To zoom, pinch with two fingers on a trackpad or touchscreen, or scroll with a mouse wheel or trackpad. It works the same in map view.
+
 ## Is keyboard control supported?
 Yes. Arrow keys move the view, and `+` / `-` zoom.
 

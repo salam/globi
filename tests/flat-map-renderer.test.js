@@ -198,3 +198,52 @@ test('FlatMapTextureProjector – repeated project() calls with same view reuse 
   globalThis.requestAnimationFrame = origRAF;
   projector.destroy();
 });
+
+/** Runs fn(project, allocations) against a projector with a counting OffscreenCanvas. */
+async function withProjector(fn) {
+  const { OffscreenCanvas: origOC, requestAnimationFrame: origRAF } = globalThis;
+  let allocations = 0;
+  globalThis.requestAnimationFrame = () => 0;
+  globalThis.OffscreenCanvas = class {
+    constructor(w, h) { this.width = w; this.height = h; allocations++; }
+    getContext() {
+      const pixels = (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) });
+      return { drawImage() {}, getImageData: (x, y, w, h) => pixels(w, h), createImageData: pixels, putImageData() {} };
+    }
+  };
+  const { FlatMapTextureProjector } = await import('../src/renderer/flatMapTextureProjector.js');
+  const projector = new FlatMapTextureProjector();
+  const texture = { width: 32, height: 16 };
+  const projection = { inverse: (x, y, lat, lon) => ({ lat: lat + y, lon: lon + x }) };
+  const project = (centerLon, zoom = 1) => {
+    const before = allocations;
+    projector.project({ drawImage() {} }, texture, projection, 'equirectangular', 0, centerLon, 80, 40,
+      () => ({}), (px, py) => ({ x: (px - 40) / zoom, y: (20 - py) / zoom }), true);
+    return allocations - before;
+  };
+  try {
+    fn(project);
+  } finally {
+    globalThis.OffscreenCanvas = origOC;
+    globalThis.requestAnimationFrame = origRAF;
+    projector.destroy();
+  }
+}
+
+// BUG113 – a copy of the picture was kept for every position until a drag ended
+test('FlatMapTextureProjector – keeps only the last few views (BUG113)', async () => {
+  await withProjector((project) => {
+    for (let lon = 0; lon < 20; lon++) project(lon);
+    assert.equal(project(19), 0, 'the view on screen is still cached');
+    assert.equal(project(0), 1, 'an old view is drawn again');
+  });
+});
+
+// BUG113b – the picture stayed at its old size while the borders scaled
+test('FlatMapTextureProjector – draws the picture again for another zoom (BUG113b)', async () => {
+  await withProjector((project) => {
+    project(0, 1);
+    assert.equal(project(0, 1), 0);
+    assert.equal(project(0, 1.5), 1);
+  });
+});

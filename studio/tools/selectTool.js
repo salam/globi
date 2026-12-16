@@ -2,13 +2,15 @@ const ARC_HANDLE_RADIUS = 14; // px around the handle that count as a hit
 const ARC_HEIGHT_PER_PX = 0.005;
 
 export class SelectTool {
-  constructor({ controller, onSelect, onDeselect, onMove, onPointEditMode, onArcHeightChange }) {
+  constructor({ controller, onSelect, onDeselect, onMove, onPointEditMode, onArcHeightChange, onDragStart, onDragCancel }) {
     this._controller = controller;
     this._onSelect = onSelect;
     this._onDeselect = onDeselect;
     this._onMove = onMove;
     this._onPointEditMode = onPointEditMode;
     this._onArcHeightChange = onArcHeightChange;
+    this._onDragStart = onDragStart;
+    this._onDragCancel = onDragCancel;
     this._arcHandle = null; // { id, screenX, screenY }
     this._arcDrag = null;   // { id, lastY }
     this._dragging = false;
@@ -43,10 +45,15 @@ export class SelectTool {
     this._mouseDownPos = { x: event.clientX, y: event.clientY };
     if (this.isOnArcHandle(event.clientX, event.clientY)) {
       this._arcDrag = { id: this._arcHandle.id, lastY: event.clientY };
+      this._onDragStart?.();
       return;
     }
     const hit = this._controller.hitTest(event.clientX, event.clientY);
-    if (hit && hit.kind === 'marker') { this._dragging = true; this._dragEntityId = hit.id; }
+    if (hit && hit.kind === 'marker') {
+      this._dragging = true;
+      this._dragEntityId = hit.id;
+      this._onDragStart?.();
+    }
   }
 
   handleMouseMove(event) {
@@ -62,6 +69,13 @@ export class SelectTool {
   }
 
   handleMouseUp() { this._dragging = false; this._dragEntityId = null; this._arcDrag = null; }
+
+  /** The press turned into a pinch, or the browser took it away: undo the drag. */
+  handleCancel() {
+    const wasDragging = this._dragging || this._arcDrag;
+    this.handleMouseUp();
+    if (wasDragging) this._onDragCancel?.();
+  }
 
   handleDoubleClick(event) {
     const hit = this._controller.hitTest(event.clientX, event.clientY);

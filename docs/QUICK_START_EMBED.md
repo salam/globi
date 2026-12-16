@@ -147,9 +147,11 @@ world.addEventListener('markerClick', (event) => {
 });
 ```
 
-## 4) Keyboard and mouse controls
+## 4) Keyboard, mouse and touch controls
 - Drag: rotate/pan view
-- Mouse wheel: zoom
+- Mouse wheel, or two-finger swipe up/down on a trackpad: zoom
+- Pinch on a trackpad or touchscreen: zoom
+- Touchscreen: one finger rotates/pans. Swiping on the globe does not scroll the page, so leave some space around it on phones
 - Arrow keys: move view
 - `+` / `-`: zoom
 - Fullscreen button: enter/exit fullscreen

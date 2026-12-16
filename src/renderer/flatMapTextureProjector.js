@@ -12,6 +12,9 @@
  *  - Source texture pixels are read once per texture and kept across view changes
  */
 
+// BUG113: each view is up to two canvases (low and high resolution)
+const MAX_CACHED_CANVASES = 4;
+
 export class FlatMapTextureProjector {
   #viewCache = new Map();
   #texture = null; // BUG39c: image that #textureData was read from
@@ -57,7 +60,9 @@ export class FlatMapTextureProjector {
       this.#textureData = tctx.getImageData(0, 0, this.#texW, this.#texH).data;
     }
 
-    const viewKey = `${projectionName},${centerLat},${centerLon},${width},${height}`;
+    // BUG113b: the corner of the view stands for the zoom level
+    const corner = pixelToProjection(0, 0);
+    const viewKey = `${projectionName},${centerLat},${centerLon},${width},${height},${corner.x},${corner.y}`;
     const hiKey = `${viewKey},hi`;
     const loKey = `${viewKey},lo`;
 
@@ -74,7 +79,7 @@ export class FlatMapTextureProjector {
     if (!loCached) {
       loCached = this.#renderAtScale(projection, centerLat, centerLon,
         width, height, pixelToProjection, immediateStep);
-      this.#viewCache.set(loKey, loCached);
+      this.#remember(loKey, loCached);
     }
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(loCached, 0, 0, width, height);
@@ -136,7 +141,7 @@ export class FlatMapTextureProjector {
         this.#activeRefineKey = null;
         if (gen !== this.#refineGeneration) return;
         offCtx.putImageData(imgData, 0, 0);
-        this.#viewCache.set(hiKey, offscreen);
+        this.#remember(hiKey, offscreen);
         // Notify caller to do a full re-render with the refined texture
         if (onRefine) onRefine();
       }
@@ -179,6 +184,14 @@ export class FlatMapTextureProjector {
 
     offCtx.putImageData(imgData, 0, 0);
     return offscreen;
+  }
+
+  /** Cache a canvas and drop the oldest ones. */
+  #remember(key, canvas) {
+    this.#viewCache.set(key, canvas);
+    if (this.#viewCache.size > MAX_CACHED_CANVASES) {
+      this.#viewCache.delete(this.#viewCache.keys().next().value);
+    }
   }
 
   /** Clear view cache (e.g., after pan/zoom). Source texture data is preserved. */

@@ -50,6 +50,22 @@ export class UndoRedo {
     this._redoStack.length = 0;
   }
 
+  /** Remember the whole history, to come back to with reset(). */
+  mark() {
+    return { undo: [...this._undoStack], redo: [...this._redoStack] };
+  }
+
+  /**
+   * Drop everything recorded since mark().
+   * @returns {boolean} False when nothing was recorded since.
+   */
+  reset({ undo, redo }) {
+    if (undo[undo.length - 1] === this._undoStack[this._undoStack.length - 1]) return false;
+    this._undoStack = [...undo];
+    this._redoStack = [...redo];
+    return true;
+  }
+
   /**
    * Step back to the previous state.
    * Moves the current snapshot to the redo stack and returns the
