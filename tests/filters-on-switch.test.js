@@ -130,3 +130,65 @@ test('a search stays on the globe when another map is set', (t) => {
   viewer.setScene({ ...MAP, markers: [marker('Ostend', 10, 'city', '03'), marker('Faro', 20, 'city', '03')] });
   assert.deepEqual(shown.globe, { ...NONE, filterCallouts: ['Ostend'] });
 });
+
+// BUG103c: the globe builds its names again when the zoom changes
+function zooming(t, scene) {
+  const map = setUp(t, scene);
+  const opacities = () => Object.fromEntries([...map.viewer.shadowRoot.querySelectorAll('.globe-callout-label')]
+    .filter((div) => div.isConnected && div.style.display !== 'none').map((div) => [div.textContent, div.style.opacity]));
+  const zoom = (value) => {
+    map.viewer.flyTo({ lat: 0, lon: 0 }, { zoom: value });
+    runFrame();
+    runFrame();
+  };
+  zoom(1);
+  return { ...map, opacities, zoom };
+}
+
+test('names faded by a search or a filter stay faded when the zoom changes', (t) => {
+  const { search, choose, opacities, zoom } = zooming(t);
+  search('bern');
+  zoom(2);
+  assert.deepEqual(opacities(), { Bern: '1', Rome: '0.2', Cargo: '0.2' });
+  choose('.marker-filter', 'ship');
+  zoom(1.5);
+  assert.deepEqual(opacities(), { Bern: '0.2', Rome: '0.2', Cargo: '1' });
+});
+
+test('names stay at full strength after a search is cleared, also when the zoom changes', (t) => {
+  const { search, opacities, zoom } = zooming(t);
+  search('bern');
+  zoom(2);
+  search('');
+  zoom(1.5);
+  assert.ok(Object.values(opacities()).every((opacity) => opacity !== '0.2'), JSON.stringify(opacities()));
+});
+
+test('a filter does not return on the next map when the zoom changes', (t) => {
+  const { viewer, choose, opacities, zoom } = zooming(t);
+  choose('.marker-filter', 'city');
+  viewer.setScene(MAP);
+  zoom(2);
+  assert.ok(Object.values(opacities()).every((opacity) => opacity !== '0.2'), JSON.stringify(opacities()));
+});
+
+test('a search stays on a map that flies to its starting zoom', (t) => {
+  const { viewer, search, opacities } = zooming(t);
+  search('bern');
+  viewer.setScene({ ...MAP, camera: { lat: 0, lon: 0, zoom: 2 } });
+  for (let i = 1; i <= 30; i++) runFrame(performance.now() + i * 100);
+  assert.equal(viewer.getCameraState().zoom, 2);
+  assert.deepEqual(opacities(), { Bern: '1', Rome: '0.2', Cargo: '0.2' });
+});
+
+test('waiting labels stay closed, and open ones open, when the zoom changes with a filter', (t) => {
+  const waiting = { ...MAP, markers: MAP.markers.map((m) => ({ ...m, calloutMode: 'click' })) };
+  const { choose, opacities, zoom, viewer, $ } = zooming(t, waiting);
+  choose('.marker-filter', 'city');
+  const { clientX, clientY } = viewer.projectPointToClient({ lat: 0, lon: 0 });
+  for (const type of ['pointerdown', 'pointerup']) {
+    $('.stage').dispatchEvent(Object.assign(new window.MouseEvent(type, { clientX, clientY }), { pointerId: 1, pointerType: 'mouse' }));
+  }
+  zoom(2);
+  assert.deepEqual(Object.keys(opacities()), ['Rome']);
+});

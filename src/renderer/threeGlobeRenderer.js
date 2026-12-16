@@ -130,6 +130,7 @@ export class ThreeGlobeRenderer {
   // --- Cluster interaction state ---
   #clusterCollapseListenerAdded = false;
   #lastClusterZoom = 1;
+  #calloutFilter = null; // the ids that stay at full strength, until the next renderScene
   #lastMarkerZoom = 1;
 
   // ---------------------------------------------------------------------------
@@ -457,6 +458,7 @@ export class ThreeGlobeRenderer {
   renderScene(scene) {
     if (!scene) return;
     this.#lastScene = scene;
+    this.#calloutFilter = null;
     this.#dirty = true;
 
     const theme = scene.theme ?? 'photo';
@@ -884,6 +886,7 @@ export class ThreeGlobeRenderer {
   }
 
   filterCallouts(matchingIds) {
+    this.#calloutFilter = matchingIds ?? null;
     this.#calloutManager.filterCallouts(matchingIds);
     this.#applyOpenCallouts();
   }
@@ -1446,6 +1449,7 @@ export class ThreeGlobeRenderer {
         });
       }
     }
+    if (this.#calloutFilter) this.filterCallouts(this.#calloutFilter); // BUG103c
     this.#dirty = true;
   }
 
