@@ -9,7 +9,8 @@
  *   _site/
  *     index.html, styles.css, app.js, globi-logo.png, llms.txt, skill.md
  *     dist/          — bundled library for CDN / embed users
- *     editor/        — visual editor
+ *     editor/        — Example Playground
+ *     studio/        — Globi Studio, loaded by "Open Studio" on any page
  *     examples/      — example gallery + individual examples
  *     assets/        — logo, screenshots
  *     data/          — vessel JSON etc.
@@ -23,6 +24,7 @@ import {
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { buildStudio, stripImportmap } from './build-site-studio.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -40,11 +42,6 @@ function copyDir(src, dest) {
 
 function copyFile(src, dest) {
   cpSync(src, dest);
-}
-
-/** Strip the <script type="importmap">…</script> block from HTML. */
-function stripImportmap(html) {
-  return html.replace(/<script\s+type="importmap"[\s\S]*?<\/script>\s*/i, '');
 }
 
 /**
@@ -155,7 +152,11 @@ async function run() {
   writeFileSync(resolve(OUT, 'editor/index.html'), editorHtml);
   copyFile(resolve(ROOT, 'editor/styles.css'), resolve(OUT, 'editor/styles.css'));
 
-  // 4. Build examples/
+  // 4. Build studio/
+  console.log('  Building studio ...');
+  await buildStudio(OUT);
+
+  // 5. Build examples/
   console.log('  Building examples ...');
   ensureDir(resolve(OUT, 'examples'));
 
@@ -184,13 +185,13 @@ async function run() {
     writeFileSync(resolve(OUT, 'examples', file), html);
   }
 
-  // 5. Copy assets/
+  // 6. Copy assets/
   console.log('  Copying assets ...');
   if (statSync(resolve(ROOT, 'assets'), { throwIfNoEntry: false })) {
     copyDir(resolve(ROOT, 'assets'), resolve(OUT, 'assets'));
   }
 
-  // 6. Copy data/
+  // 7. Copy data/
   console.log('  Copying data ...');
   if (statSync(resolve(ROOT, 'data'), { throwIfNoEntry: false })) {
     copyDir(resolve(ROOT, 'data'), resolve(OUT, 'data'));

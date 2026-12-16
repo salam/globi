@@ -1,4 +1,5 @@
 import { registerGlobiViewer } from '../src/components/globi-viewer.js';
+import { connectStudioButton } from './studio-button.js';
 import { loadIssRealtimeExample } from '../src/examples/loaders.js';
 
 /* ─────────────────────────────────────────────
@@ -9,7 +10,7 @@ const T = {
     'page.title': '\ud83c\udf0d Globi \u2014 Interactive Globes for Journalism and Education',
     'hero.title': 'Globi \u2014 Interactive globes for journalism and education',
     'hero.subtitle': 'Drop a single HTML tag into any page. Feed it a JSON scene. Get a fully interactive globe with markers, paths, and real-time data.',
-    'hero.cta_editor': 'Try the Example Playground',
+    'hero.cta_editor': 'Try the Editor',
     'hero.cta_github': 'View on GitHub',
     'hero.install': 'Or install via npm:',
     'ex1.label': 'Geopolitical Intelligence',
@@ -112,7 +113,7 @@ const T = {
     'page.title': '\ud83c\udf0d Globi \u2014 Interaktive Globen f\u00fcr Journalismus und Bildung',
     'hero.title': 'Globi \u2014 Interaktive Globen f\u00fcr Journalismus und Bildung',
     'hero.subtitle': 'Ein einziges HTML-Tag in jede Seite einf\u00fcgen. Eine JSON-Szene laden. Einen voll interaktiven Globus mit Markern, Pfaden und Echtzeitdaten erhalten.',
-    'hero.cta_editor': 'Beispiel-Playground ausprobieren',
+    'hero.cta_editor': 'Editor ausprobieren',
     'hero.cta_github': 'Auf GitHub ansehen',
     'hero.install': 'Oder per npm installieren:',
     'ex1.label': 'Geopolitische Aufkl\u00e4rung',
@@ -215,7 +216,7 @@ const T = {
     'page.title': '\ud83c\udf0d Globi \u2014 Globes interactifs pour le journalisme et l\u2019\u00e9ducation',
     'hero.title': 'Globi \u2014 Globes interactifs pour le journalisme et l\u2019\u00e9ducation',
     'hero.subtitle': 'Ins\u00e9rez une seule balise HTML dans n\u2019importe quelle page. Chargez une sc\u00e8ne JSON. Obtenez un globe enti\u00e8rement interactif avec marqueurs, chemins et donn\u00e9es en temps r\u00e9el.',
-    'hero.cta_editor': 'Essayer le playground d’exemples',
+    'hero.cta_editor': 'Essayer l\u2019\u00e9diteur',
     'hero.cta_github': 'Voir sur GitHub',
     'hero.install': 'Ou installer via npm\u00a0:',
     'ex1.label': 'Renseignement g\u00e9opolitique',
@@ -318,7 +319,7 @@ const T = {
     'page.title': '\ud83c\udf0d Globi \u2014 Globos interactivos para periodismo y educaci\u00f3n',
     'hero.title': 'Globi \u2014 Globos interactivos para periodismo y educaci\u00f3n',
     'hero.subtitle': 'Inserta una sola etiqueta HTML en cualquier p\u00e1gina. Carga una escena JSON. Obt\u00e9n un globo interactivo con marcadores, rutas y datos en tiempo real.',
-    'hero.cta_editor': 'Probar el playground de ejemplos',
+    'hero.cta_editor': 'Probar el editor',
     'hero.cta_github': 'Ver en GitHub',
     'hero.install': 'O instalar con npm:',
     'ex1.label': 'Inteligencia geopol\u00edtica',
@@ -421,7 +422,7 @@ const T = {
     'page.title': '\ud83c\udf0d Globi \u2014 Globi interattivi per giornalismo e istruzione',
     'hero.title': 'Globi \u2014 Globi interattivi per giornalismo e istruzione',
     'hero.subtitle': 'Inserisci un solo tag HTML in qualsiasi pagina. Carica una scena JSON. Ottieni un globo interattivo con marcatori, percorsi e dati in tempo reale.',
-    'hero.cta_editor': 'Prova il playground di esempi',
+    'hero.cta_editor': 'Prova l\u2019editor',
     'hero.cta_github': 'Vedi su GitHub',
     'hero.install': 'O installa tramite npm:',
     'ex1.label': 'Intelligence geopolitica',
@@ -524,7 +525,7 @@ const T = {
     'page.title': '\ud83c\udf0d Globi \u2014 \u7528\u4e8e\u65b0\u95fb\u4e0e\u6559\u80b2\u7684\u4ea4\u4e92\u5f0f\u5730\u7403\u4eea',
     'hero.title': 'Globi \u2014 \u7528\u4e8e\u65b0\u95fb\u4e0e\u6559\u80b2\u7684\u4ea4\u4e92\u5f0f\u5730\u7403\u4eea',
     'hero.subtitle': '\u5728\u4efb\u4f55\u9875\u9762\u4e2d\u63d2\u5165\u4e00\u4e2a HTML \u6807\u7b7e\u3002\u52a0\u8f7d\u4e00\u4e2a JSON \u573a\u666f\u3002\u83b7\u5f97\u5e26\u6709\u6807\u8bb0\u3001\u8def\u5f84\u548c\u5b9e\u65f6\u6570\u636e\u7684\u5b8c\u5168\u4ea4\u4e92\u5f0f\u5730\u7403\u3002',
-    'hero.cta_editor': '试用示例演练场',
+    'hero.cta_editor': '\u8bd5\u7528\u7f16\u8f91\u5668',
     'hero.cta_github': '\u5728 GitHub \u4e0a\u67e5\u770b',
     'hero.install': '\u6216\u901a\u8fc7 npm \u5b89\u88c5\uff1a',
     'ex1.label': '\u5730\u7f18\u653f\u6cbb\u60c5\u62a5',
@@ -627,7 +628,7 @@ const T = {
     'page.title': '\ud83c\udf0d Globi \u2014 \u0643\u0631\u0627\u062a \u0623\u0631\u0636\u064a\u0629 \u062a\u0641\u0627\u0639\u0644\u064a\u0629 \u0644\u0644\u0635\u062d\u0627\u0641\u0629 \u0648\u0627\u0644\u062a\u0639\u0644\u064a\u0645',
     'hero.title': 'Globi \u2014 \u0643\u0631\u0627\u062a \u0623\u0631\u0636\u064a\u0629 \u062a\u0641\u0627\u0639\u0644\u064a\u0629 \u0644\u0644\u0635\u062d\u0627\u0641\u0629 \u0648\u0627\u0644\u062a\u0639\u0644\u064a\u0645',
     'hero.subtitle': '\u0623\u062f\u0631\u062c \u0639\u0644\u0627\u0645\u0629 HTML \u0648\u0627\u062d\u062f\u0629 \u0641\u064a \u0623\u064a \u0635\u0641\u062d\u0629. \u062d\u0645\u0651\u0644 \u0645\u0634\u0647\u062f JSON. \u0627\u062d\u0635\u0644 \u0639\u0644\u0649 \u0643\u0631\u0629 \u0623\u0631\u0636\u064a\u0629 \u062a\u0641\u0627\u0639\u0644\u064a\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644.',
-    'hero.cta_editor': 'جرّب ساحة تجربة الأمثلة',
+    'hero.cta_editor': '\u062c\u0631\u0651\u0628 \u0627\u0644\u0645\u062d\u0631\u0631',
     'hero.cta_github': '\u0639\u0631\u0636 \u0639\u0644\u0649 GitHub',
     'hero.install': '\u0623\u0648 \u062b\u0628\u0651\u062a \u0639\u0628\u0631 npm:',
     'ex1.label': '\u0627\u0633\u062a\u062e\u0628\u0627\u0631\u0627\u062a \u062c\u064a\u0648\u0633\u064a\u0627\u0633\u064a\u0629',
@@ -1114,9 +1115,13 @@ function applyViewerTheme(viewer, t) {
 const THEME_LIGHT = { fg: '#222222', bg: 'rgba(255, 255, 255, 0.92)', border: 'rgba(0, 0, 0, 0.18)', linkColor: '#3b5998', linkHover: '#2d4373' };
 const THEME_SEPIA = { fg: '#5a4a2f', bg: 'rgba(245, 240, 225, 0.95)', border: 'rgba(139, 115, 85, 0.3)', linkColor: '#6b5d45', linkHover: '#3d3424' };
 
+const HORMUZ_CENTER = { lat: 26.56, lon: 56.25 };
+const HORMUZ_ZOOM = 2.7;
+let hormuzIntro = null; // { timer, endsAt } once the globe has its scene
+
 async function initHormuz(viewer) {
   viewer.setScene(hormuzScene);
-  viewer.flyTo({ lat: 26.56, lon: 56.25 }, { zoom: 0.8, durationMs: 0 });
+  viewer.flyTo(HORMUZ_CENTER, { zoom: 0.8, durationMs: 0 });
 
   requestAnimationFrame(() => {
     applyViewerTheme(viewer, THEME_LIGHT);
@@ -1127,9 +1132,23 @@ async function initHormuz(viewer) {
   });
 
   // Dolly shot: animate from wide establishing view to close-up on strike group
-  setTimeout(() => {
-    viewer.flyTo({ lat: 26.56, lon: 56.25 }, { zoom: 2.7, durationMs: 3000 });
+  const timer = setTimeout(() => {
+    viewer.flyTo(HORMUZ_CENTER, { zoom: HORMUZ_ZOOM, durationMs: 3000 });
   }, 1000);
+  hormuzIntro = { timer, endsAt: performance.now() + 4000 };
+}
+
+/** Studio copies what the globe shows, so load it if needed and skip to the end of the dolly shot. */
+function settleHormuz(viewer) {
+  if (!hormuzIntro) {
+    lazyObserver.unobserve(viewer);
+    initHormuz(viewer);
+  }
+  if (performance.now() < hormuzIntro.endsAt) {
+    clearTimeout(hormuzIntro.timer);
+    viewer.flyTo(HORMUZ_CENTER, { zoom: HORMUZ_ZOOM, durationMs: 0 });
+    hormuzIntro.endsAt = 0;
+  }
 }
 
 async function initMidway(viewer) {
@@ -1292,6 +1311,12 @@ Object.keys(viewerConfigs).forEach(id => {
   const el = document.getElementById(id);
   if (el) lazyObserver.observe(el);
 });
+
+connectStudioButton(
+  document.getElementById('open-studio'),
+  document.getElementById('viewer-hormuz'),
+  settleHormuz,
+);
 
 /* ─────────────────────────────────────────────
    Source code toggle panels

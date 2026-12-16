@@ -34,9 +34,8 @@ test('homepage link texts use the new name in every language', () => {
   const T = new Function(`return ${table}`)();
   const oldName = /edit(or|eur)|éditeur|编辑器|محرر/i;
   for (const [lang, texts] of Object.entries(T)) {
-    for (const key of ['hero.cta_editor', 'footer.editor']) {
-      assert.doesNotMatch(texts[key], oldName, `${lang} ${key}`);
-    }
+    // The main button is not checked: it opens Studio, which is the editor
+    assert.doesNotMatch(texts['footer.editor'], oldName, lang);
   }
   assert.equal(T.en['footer.editor'], NAME);
 });

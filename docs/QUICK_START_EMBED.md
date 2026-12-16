@@ -114,6 +114,10 @@ Viewer UI options:
 - `setViewerUi({ showProjectionToggle: false })` hides the globe/map toggle button
 - These values are also part of scene JSON at `viewerUi`.
 
+Let visitors edit the globe:
+- `openStudio()` opens the globe in Globi Studio on top of your page, for example when a button is clicked
+- It needs the `studio/` folder or `globi-studio.js` from Globi on the same server as the Globi script
+
 Available built-ins:
 - Planets: `mercury`, `venus`, `earth`, `mars`, `jupiter`, `saturn`, `uranus`, `neptune`
 - Moons: `moon`, `io`, `europa`, `ganymede`, `titan`

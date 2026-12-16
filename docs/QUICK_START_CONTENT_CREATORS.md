@@ -107,6 +107,7 @@ Buttons in the Data section:
 For more advanced editing, use Globi Studio — a Figma-style WYSIWYG editor with direct-manipulation tools, an animation timeline, and properties panel.
 
 - Right-click the globe and choose **Open Studio** to transfer your scene
+- Or click **Try the Editor** on [globi.world](https://globi.world) to try it with the map on the homepage
 - Or open `studio/index.html` directly
 - Studio includes tools for placing markers, drawing arcs/paths/regions, freehand drawing, and animating with keyframes
 - Drag a marker to move it

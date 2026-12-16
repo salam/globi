@@ -14,6 +14,9 @@
 * Community: new people can now sign up by entering their email address and the code they receive
 * Community: globe pages are protected against harmful code hidden in titles or links
 * The editor page on globi.world is now called "Example Playground"; its address stays the same
+* "Try the Editor" on the globi.world homepage now opens Studio with the map you see there, ready to change
+* "Open Studio" now works on every globe on globi.world, always with the current version of Studio
+* For your own pages: call `openStudio()` on a globe to open it in Studio, for example from a button
 
 ## Version 1.0.11 (Tue, Dec 15 19:38)
 

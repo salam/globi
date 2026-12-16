@@ -262,6 +262,9 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] Motion path overlay data model for camera animation visualization
 - [x] Keyboard shortcuts (V/M/A/L/D tools, Ctrl+Z undo, Space preview, Escape exit, P/T/H panels)
 - [x] Context menu "Open Studio" entry in viewer
+- [x] Homepage button "Try the Editor" opens Studio with the first globe on the page (seven languages)
+- [x] Public `openStudio()` method on `<globi-viewer>`
+- [x] Studio is part of the website build (`_site/studio/`)
 - [x] Animation engine easing support (named presets + cubic-bezier via Newton-Raphson)
 - [x] Visibility time ranges in scene schema (markers, arcs, paths)
 - [x] Camera animation array in scene schema

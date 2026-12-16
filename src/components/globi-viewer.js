@@ -1937,70 +1937,75 @@ export class GlobiViewerElement extends HTMLElement {
         }
         break;
       }
-      case 'openStudio': {
-        // Resolve Studio base: explicit attribute > auto-detect from module origin > fallback
-        let studioBase = this.getAttribute('studio-base');
-        if (!studioBase) {
-          // Derive from the viewer module's own URL so Studio loads from the
-          // same origin even when the globe is embedded on a third-party host.
-          // Dev:  .../src/components/globi-viewer.js → .../studio/
-          // Dist: .../dist/globi.js                 → .../studio/
-          try {
-            const moduleUrl = new URL(import.meta.url);
-            const pathParts = moduleUrl.pathname.split('/');
-            // Drop path segments to reach the project root:
-            //   Dev:  /src/components/globi-viewer.js → pop 3 (file, components, src)
-            //   Dist: /dist/globi.js                  → pop 2 (file, dist)
-            pathParts.pop(); // filename
-            const parentDir = pathParts[pathParts.length - 1];
-            pathParts.pop(); // "components" or "dist"
-            if (parentDir === 'components') {
-              pathParts.pop(); // "src" — one more level in dev layout
-            }
-            studioBase = moduleUrl.origin + pathParts.join('/') + '/studio/';
-          } catch (_) {
-            studioBase = '/studio/';
-          }
-        }
-        // Embed current camera state into scene for Studio to restore
-        const cameraState = this.getCameraState();
-        const sceneWithCamera = { ...scene };
-        if (cameraState) {
-          sceneWithCamera._cameraState = cameraState;
-        }
-        const json = JSON.stringify(sceneWithCamera);
-        try {
-          sessionStorage.setItem('globi-studio-scene', json);
-        } catch (_) { /* quota exceeded — the overlay reads the scene from this viewer */ }
-
-        // Try loading Studio: single-file bundle first, then multi-file, then new tab
-        let opened = false;
-        // 1. Try single-file bundle (globi-studio.js next to globi.js in dist/)
-        try {
-          const moduleUrl = new URL(import.meta.url);
-          const dirParts = moduleUrl.pathname.split('/');
-          dirParts.pop(); // remove filename
-          const bundleUrl = moduleUrl.origin + dirParts.join('/') + '/globi-studio.js';
-          const { StudioOverlay } = await import(bundleUrl);
-          const overlay = new StudioOverlay(this, { studioBase });
-          await overlay.open();
-          opened = true;
-        } catch (_) { /* bundle not available */ }
-        // 2. Try multi-file (separate studioOverlay.js + app.js + styles.css)
-        if (!opened) {
-          try {
-            const { StudioOverlay } = await import(studioBase + 'studioOverlay.js');
-            const overlay = new StudioOverlay(this, { studioBase });
-            await overlay.open();
-            opened = true;
-          } catch (_) { /* multi-file not available */ }
-        }
-        // 3. Fall back to opening Studio in a new tab
-        if (!opened) {
-          window.open(studioBase + 'index.html', '_blank');
-        }
+      case 'openStudio':
+        await this.openStudio();
         break;
+    }
+  }
+
+  /** Opens this viewer's scene in Globi Studio, on top of the page. */
+  async openStudio() {
+    const scene = this.#controller.getScene();
+    // Resolve Studio base: explicit attribute > auto-detect from module origin > fallback
+    let studioBase = this.getAttribute('studio-base');
+    if (!studioBase) {
+      // Derive from the viewer module's own URL so Studio loads from the
+      // same origin even when the globe is embedded on a third-party host.
+      // Dev:  .../src/components/globi-viewer.js → .../studio/
+      // Dist: .../dist/globi.js                 → .../studio/
+      try {
+        const moduleUrl = new URL(import.meta.url);
+        const pathParts = moduleUrl.pathname.split('/');
+        // Drop path segments to reach the project root:
+        //   Dev:  /src/components/globi-viewer.js → pop 3 (file, components, src)
+        //   Dist: /dist/globi.js                  → pop 2 (file, dist)
+        pathParts.pop(); // filename
+        const parentDir = pathParts[pathParts.length - 1];
+        pathParts.pop(); // "components" or "dist"
+        if (parentDir === 'components') {
+          pathParts.pop(); // "src" — one more level in dev layout
+        }
+        studioBase = moduleUrl.origin + pathParts.join('/') + '/studio/';
+      } catch (_) {
+        studioBase = '/studio/';
       }
+    }
+    // Embed current camera state into scene for Studio to restore
+    const cameraState = this.getCameraState();
+    const sceneWithCamera = { ...scene };
+    if (cameraState) {
+      sceneWithCamera._cameraState = cameraState;
+    }
+    const json = JSON.stringify(sceneWithCamera);
+    try {
+      sessionStorage.setItem('globi-studio-scene', json);
+    } catch (_) { /* quota exceeded — the overlay reads the scene from this viewer */ }
+
+    // Try loading Studio: single-file bundle first, then multi-file, then new tab
+    let opened = false;
+    // 1. Try single-file bundle (globi-studio.js next to globi.js in dist/)
+    try {
+      const moduleUrl = new URL(import.meta.url);
+      const dirParts = moduleUrl.pathname.split('/');
+      dirParts.pop(); // remove filename
+      const bundleUrl = moduleUrl.origin + dirParts.join('/') + '/globi-studio.js';
+      const { StudioOverlay } = await import(bundleUrl);
+      const overlay = new StudioOverlay(this, { studioBase });
+      await overlay.open();
+      opened = true;
+    } catch (_) { /* bundle not available */ }
+    // 2. Try multi-file (separate studioOverlay.js + app.js + styles.css)
+    if (!opened) {
+      try {
+        const { StudioOverlay } = await import(studioBase + 'studioOverlay.js');
+        const overlay = new StudioOverlay(this, { studioBase });
+        await overlay.open();
+        opened = true;
+      } catch (_) { /* multi-file not available */ }
+    }
+    // 3. Fall back to opening Studio in a new tab
+    if (!opened) {
+      window.open(studioBase + 'index.html', '_blank');
     }
   }
 
