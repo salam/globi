@@ -725,7 +725,10 @@ export class GlobiViewerElement extends HTMLElement {
     y: 0,
     ts: 0,
     travel: 0,
+    label: null,
   };
+  // The markers whose "hover" or "click" label is open
+  #openCallouts = { pointed: null, chosen: null };
   #searchInput;
   #searchDebounce = 0;
   #legendItems = new Map();
@@ -835,6 +838,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#stage.addEventListener('mousemove', (event) => this.#onHoverMove(event));
     this.#stage.addEventListener('mouseleave', () => {
       if (this.#coordHud) this.#coordHud.classList.remove('visible');
+      this.#openCallout({ pointed: null });
     });
   }
 
@@ -845,6 +849,7 @@ export class GlobiViewerElement extends HTMLElement {
       container: this.#stage,
       locale: this.getAttribute('language') ?? 'en',
     });
+    this.#openCallouts = { pointed: null, chosen: null };
 
     this.#controller.on('sceneChange', (scene) => {
       this.#currentScene = scene;
@@ -1736,6 +1741,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#drag.y = event.clientY;
     this.#drag.ts = performance.now();
     this.#drag.travel = 0;
+    this.#drag.label = event.target.closest?.('.globe-callout-label')?.dataset.markerId ?? null;
 
     // Surface grab: find the geographic point under the cursor
     const grabLatLon = this.#controller.screenToLatLon(event.clientX, event.clientY);
@@ -1796,7 +1802,10 @@ export class GlobiViewerElement extends HTMLElement {
   #onHoverMove(event) {
     if (this.#drag.active || !this.#controller) return;
     const hit = this.#controller.hitTest(event.clientX, event.clientY);
-    this.#stage.style.cursor = hit ? 'pointer' : '';
+    const marker = this.#controller.markerAt(event.clientX, event.clientY);
+    const pointed = marker?.calloutMode === 'hover' ? marker.id : null;
+    this.#openCallout({ pointed });
+    this.#stage.style.cursor = hit || pointed ? 'pointer' : '';
 
     if (this.#coordHud) {
       const latLon = this.#controller.screenToLatLon(event.clientX, event.clientY);
@@ -1821,6 +1830,25 @@ export class GlobiViewerElement extends HTMLElement {
     this.#controller.panBy(dx * coefficient, -dy * coefficient);
   }
 
+  /** A click on a marker or its label opens it, if it waits for one. Any other click closes it. */
+  #chooseCallout(event) {
+    const { label } = this.#drag;
+    const marker = label
+      ? this.#currentScene.markers.find(({ id }) => id === label)
+      : this.#controller.markerAt(event.clientX, event.clientY);
+    const mode = marker?.calloutMode;
+    // A finger can't point without touching, so a tap also opens "hover" labels
+    const opens = mode === 'click' || (mode === 'hover' && event.pointerType === 'touch');
+    this.#openCallout({ chosen: opens ? marker.id : null });
+  }
+
+  #openCallout(change) {
+    const before = Object.values(this.#openCallouts);
+    Object.assign(this.#openCallouts, change);
+    const now = Object.values(this.#openCallouts);
+    if (now.some((id, i) => id !== before[i])) this.#controller.setOpenCallouts(now.filter(Boolean));
+  }
+
   #onPointerUp(event) {
     if (!this.#drag.active || this.#drag.pointerId !== event.pointerId) {
       return;
@@ -1836,6 +1864,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#controller.resumeIdleRotation();
 
     const isClick = this.#drag.travel < 6;
+    if (isClick && event.type === 'pointerup') this.#chooseCallout(event);
     if (isClick) {
       const hit = this.inspectAt(event.clientX, event.clientY);
       if (hit || this.#inspectMode) return;

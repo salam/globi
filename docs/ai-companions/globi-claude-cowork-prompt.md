@@ -261,8 +261,8 @@ Drives the camera over a timeline. Set at the root as `cameraAnimation`.
 
 **calloutMode** (marker):
 - `always` — callout always visible (default)
-- `hover` — show on mouse-over
-- `click` — show on click
+- `hover` — shows while the pointer is on the marker; on touch screens after a tap
+- `click` — shows after a click or tap, until another marker or an empty place is clicked
 - `none` — no callout
 
 **Planets** (preset ids for `planet` field):

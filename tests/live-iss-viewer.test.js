@@ -110,6 +110,28 @@ test('a search stays, and does not move the globe when the station arrives', asy
   assert.deepEqual(viewer.getCameraState(), camera);
 });
 
+// BUG96
+test('a label opened by a click goes along with the station', async (t) => {
+  const { viewer, pass, $, label } = setUp(t);
+  viewer.setScene({ ...RECORDED_MAP, markers: [{ ...RECORDED, calloutMode: 'click' }] });
+  await pass(0);
+  viewer.flyTo({ lat: 0, lon: 170 }, { zoom: 1 });
+  await pass(0);
+  assert.equal(label('iss-current'), undefined, 'closed at first');
+  const { lat, lon } = viewer.exportScene().markers[0];
+  const { clientX, clientY } = viewer.projectPointToClient({ lat, lon, alt: RECORDED.alt });
+  for (const type of ['pointerdown', 'pointerup']) {
+    $('.stage').dispatchEvent(Object.assign(new window.MouseEvent(type, { clientX, clientY }), { pointerId: 1 }));
+  }
+  const transforms = new Set();
+  for (let i = 0; i < 3; i++) {
+    await pass(MINUTE);
+    assert.equal(label('iss-current').style.display, '');
+    transforms.add(label('iss-current').style.transform);
+  }
+  assert.equal(transforms.size, 3);
+});
+
 test('between requests the station moves on the globe, with its name', async (t) => {
   const { viewer, pass, label, station, service } = setUp(t);
   viewer.setScene(RECORDED_MAP);

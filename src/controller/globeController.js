@@ -47,6 +47,7 @@ export class GlobeController {
   #translate;
   #unsubStore;
   #scene;
+  #openCallouts = [];
 
   constructor(options = {}) {
     const scene = options.initialScene ?? createEmptyScene(options.locale ?? 'en');
@@ -134,6 +135,7 @@ export class GlobeController {
       }
     }
 
+    this.#activeRenderer.setOpenCallouts?.(this.#openCallouts);
     if (this.#scene) {
       this.#activeRenderer.renderScene(this.#scene);
     }
@@ -309,6 +311,22 @@ export class GlobeController {
       return null;
     }
     return this.#activeRenderer.hitTest(clientX, clientY, options);
+  }
+
+  /** The marker that a pointer at this place means: the one there, or one close by. */
+  markerAt(clientX, clientY) {
+    return this.#activeRenderer.markerAt?.(clientX, clientY) ?? null;
+  }
+
+  /**
+   * Shows the labels of these markers, of those that wait for the pointer or a click.
+   * They stay open when the map is drawn again or the projection changes.
+   *
+   * @param {string[]} markerIds
+   */
+  setOpenCallouts(markerIds) {
+    this.#openCallouts = markerIds;
+    this.#activeRenderer.setOpenCallouts?.(markerIds);
   }
 
   filterCallouts(matchingIds) {

@@ -262,8 +262,8 @@ Attribute third-party data used in the scene.
 
 **calloutMode** (marker):
 - `always` — callout always visible (default)
-- `hover` — show on mouse-over
-- `click` — show on click
+- `hover` — shows while the pointer is on the marker; on touch screens after a tap
+- `click` — shows after a click or tap, until another marker or an empty place is clicked
 - `none` — never show callout
 
 **Planets** (`planet` as string preset):

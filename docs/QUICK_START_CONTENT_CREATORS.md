@@ -93,6 +93,15 @@ You can switch language using the locale selector.
 - Zoom `1` shows the whole globe and `2.7` is as close as the globe goes. Map view can go closer; on a wide screen, the world fills it at about `1.6`.
 - Leave `zoom` out to keep the zoom as it is.
 
+## 2j) Choose when labels show
+- Each marker can have its own `calloutMode`, for example `"calloutMode": "hover"`:
+- `always`: the label is always there. This is what you get if you leave it out.
+- `hover`: the label shows while you point at the marker. Good for maps with many markers.
+- `click`: the label shows when you click the marker, until you click another marker or an empty place.
+- `none`: no label.
+- On phones and tablets, a tap opens `hover` labels too.
+- Where four or more markers are very close together, the globe shows a button such as "5 markers" that opens all their labels. To do without these, add `"calloutCluster": { "enabled": false }` to your map.
+
 ## 2b) Use Inspect mode for instant editing
 - Keep `Inspect mode on click` enabled.
 - Click any marker, path, arc, or region directly on the globe.

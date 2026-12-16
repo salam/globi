@@ -45,6 +45,7 @@ export class FlatMapRenderer {
   #places = null; // where moving markers are now, until the next renderScene
   #markerFilter = null;
   #calloutFilter = null;
+  #openCallouts = new Set();
   #arcFilter = null;
   #imageCache = new Map();
   #pathFilter = null;
@@ -195,6 +196,8 @@ export class FlatMapRenderer {
     for (const marker of markers) {
       if (this.#markerFilter && !this.#markerFilter(marker)) continue;
       const { lat, lon } = this.#placeOf(marker);
+      const proj = getProjection(this.#projectionName);
+      if (proj.isVisible && !proj.isVisible(lat, lon, this.#centerLat, this.#centerLon)) continue;
       const px = this.projectPointToClient(lat, lon);
       if (!px) continue;
       const dx = clientX - px.x;
@@ -206,6 +209,10 @@ export class FlatMapRenderer {
       }
     }
     return closest;
+  }
+
+  markerAt(clientX, clientY) {
+    return this.hitTest(clientX, clientY);
   }
 
   projectPointToClient(lat, lon) {
@@ -230,6 +237,12 @@ export class FlatMapRenderer {
     this.#markerFilter = this.#toFilterPredicate(matchingIds);
     this.#dirty = true;
     this.#render();
+  }
+
+  /** Shows the "hover" and "click" labels of these markers, and no others. */
+  setOpenCallouts(markerIds) {
+    this.#openCallouts = new Set(markerIds);
+    this.#renderCallouts(this.#scene);
   }
 
   filterCallouts(matchingIds) {
@@ -495,7 +508,8 @@ export class FlatMapRenderer {
 
     for (const marker of markers) {
       if (this.#markerFilter && !this.#markerFilter(marker)) continue;
-      if (this.#calloutFilter && !this.#calloutFilter(marker)) continue;
+      const isOpen = this.#openCallouts.has(marker.id);
+      if (this.#calloutFilter && !this.#calloutFilter(marker) && !isOpen) continue;
 
       const mode = marker.calloutMode ?? 'always';
       if (mode === 'none') continue;
@@ -528,6 +542,8 @@ export class FlatMapRenderer {
         pointer-events: none;
         text-shadow: 0 1px 3px rgba(0,0,0,0.8);
       `;
+      // Screen readers read labels that wait for the pointer or a click as well
+      if (mode !== 'always' && !isOpen) div.style.opacity = '0';
       this.#overlay.appendChild(div);
     }
   }

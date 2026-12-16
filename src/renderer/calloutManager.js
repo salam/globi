@@ -27,6 +27,7 @@ export class CalloutManager {
   #css2dByClusterId = new Map();
   #clusterBadgeIds = new Set();
   #expandedClusters = new Set();
+  #openIds = new Set();
   #textColor = null;
 
   resolveLabel(marker, locale) {
@@ -118,8 +119,9 @@ export class CalloutManager {
       const isLargeCluster = clusterId && clusterSize >= 4;
       const isSmallCluster = clusterId && clusterSize >= 2 && clusterSize <= 3;
 
-      // For large clusters: individual markers get no leader line, invisible by default
-      if (isLargeCluster) {
+      // For large clusters: individual markers get no leader line, invisible by default.
+      // Labels that open one at a time have their own.
+      if (isLargeCluster && mode === 'always') {
         const surfacePos = latLonToCartesian(marker.lat ?? 0, marker.lon ?? 0, 1, marker.alt ?? 0);
         const surfaceVec = new Vector3(surfacePos.x, surfacePos.y, surfacePos.z);
         const direction = surfaceVec.clone().normalize();
@@ -161,9 +163,10 @@ export class CalloutManager {
       const markerColor = marker.color || leaderColor;
 
       let line = null;
-      // Only create a leader line for the first member of a small cluster (or solo markers)
-      if (!isSmallCluster || marker._clusterIndex === 0) {
-        const lineStart = isSmallCluster ? lineOrigin : surfaceVec;
+      // Only create a leader line for the first member of a small cluster (or solo markers),
+      // and for labels that open one at a time
+      if (!isSmallCluster || marker._clusterIndex === 0 || mode !== 'always') {
+        const lineStart = isSmallCluster && mode === 'always' ? lineOrigin : surfaceVec;
         const lineGeo = new BufferGeometry();
         lineGeo.setAttribute('position', new Float32BufferAttribute([
           lineStart.x, lineStart.y, lineStart.z,
@@ -343,21 +346,31 @@ export class CalloutManager {
         (data.marker._clusterSize ?? 1) >= 4;
       if (isLargeClusterMember) {
         const expanded = this.#expandedClusters.has(data.marker._clusterId);
-        const show = frontFacing && expanded;
-        data.visible = show;
-        const css2d = this.#css2dByMarkerId.get(id);
-        if (css2d) css2d.visible = show;
+        this.#show(id, data, frontFacing && (expanded || this.#openIds.has(id)));
+        if (data.line) data.line.visible = frontFacing && this.#openIds.has(id);
         continue;
       }
 
-      if (data.mode === 'always') {
-        if (data.line) data.line.visible = frontFacing;
-        data.visible = frontFacing;
-        const css2d = this.#css2dByMarkerId.get(id) || this.#css2dByClusterId.get(id);
-        if (css2d) css2d.visible = frontFacing;
-      }
-      // hover/click modes are handled by showCallout/hideCallout
+      this.#show(id, data, frontFacing && (data.mode === 'always' || this.#openIds.has(id)));
     }
+  }
+
+  #show(id, data, visible) {
+    data.visible = visible;
+    if (data.line) data.line.visible = visible;
+    const css2d = this.#css2dByMarkerId.get(id);
+    if (!css2d) return;
+    css2d.visible = visible;
+    if (!this.#openIds.has(id)) return;
+    // Somebody asked for this label, so it isn't faded by a search
+    css2d.element.style.visibility = '';
+    css2d.element.style.opacity = '1';
+    if (data.line) data.line.material.opacity = LEADER_OPACITY;
+  }
+
+  /** Opens the "hover" and "click" labels of these markers and closes all others, from the next updateVisibility(). */
+  setOpen(markerIds) {
+    this.#openIds = new Set(markerIds);
   }
 
   /**
@@ -386,24 +399,6 @@ export class CalloutManager {
         data.line.visible = false;
       }
     }
-  }
-
-  showCallout(markerId) {
-    const data = this.#calloutData.get(markerId);
-    if (!data) return;
-    if (data.line) data.line.visible = true;
-    data.visible = true;
-    const css2d = this.#css2dByMarkerId.get(markerId);
-    if (css2d) css2d.visible = true;
-  }
-
-  hideCallout(markerId) {
-    const data = this.#calloutData.get(markerId);
-    if (!data) return;
-    if (data.line) data.line.visible = false;
-    data.visible = false;
-    const css2d = this.#css2dByMarkerId.get(markerId);
-    if (css2d) css2d.visible = false;
   }
 
   filterCallouts(matchingIds) {

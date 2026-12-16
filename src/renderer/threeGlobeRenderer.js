@@ -39,7 +39,7 @@ import { GeoLabelManager } from './geoLabelManager.js';
 import { getSunLightVector } from '../math/solar.js';
 import { clampLatitude, normalizeLongitude } from '../math/sphereProjection.js';
 import { latLonToCartesian, cartesianToLatLon } from '../math/geo.js';
-import { latLonToWorld } from './globePlacement.js';
+import { isBehindPlanet, latLonToWorld } from './globePlacement.js';
 import { clusterMarkers } from '../scene/schema.js';
 import { shownEntities } from '../scene/visibility.js';
 import { getThemePalette } from './themePalette.js';
@@ -92,6 +92,7 @@ export class ThreeGlobeRenderer {
   #arcPathManager = new ArcPathManager();
   #regionManager = new RegionManager();
   #calloutManager = new CalloutManager();
+  #openCallouts = [];
   #borderManager = new BorderManager();
   #borderGroup = null;
   #borderGeoJson = null;
@@ -535,21 +536,6 @@ export class ThreeGlobeRenderer {
             continue;
           }
 
-          // Wire hover/click event listeners (E7)
-          const mode = object.userData?.calloutMode;
-          if (mode === 'hover') {
-            div.addEventListener('mouseenter', () => this.#calloutManager.showCallout(id));
-            div.addEventListener('mouseleave', () => this.#calloutManager.hideCallout(id));
-          } else if (mode === 'click') {
-            div.addEventListener('click', () => {
-              const data = this.#calloutManager.getCalloutData()?.get(id);
-              if (data?.visible) {
-                this.#calloutManager.hideCallout(id);
-              } else {
-                this.#calloutManager.showCallout(id);
-              }
-            });
-          }
           // Clicking a callout label triggers inspect for the marker
           div.addEventListener('click', () => {
             const markerData = this.#markerManager.getMarkerMap()?.get(id);
@@ -575,6 +561,7 @@ export class ThreeGlobeRenderer {
           this.#clusterCollapseListenerAdded = true;
         }
       }
+      this.#applyOpenCallouts();
     }
 
     // Update textures from planet config
@@ -730,6 +717,36 @@ export class ThreeGlobeRenderer {
   }
 
   /**
+   * The marker at a place on the screen, or the nearest one within 12 px, as on the flat
+   * map. Markers hidden by a filter or by the planet don't count.
+   */
+  markerAt(clientX, clientY) {
+    if (!this.#webglRenderer || !this.#camera) return null;
+    const rect = this.getCanvasRect();
+    const raycaster = new Raycaster();
+    raycaster.setFromCamera(new Vector2(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      ((rect.top - clientY) / rect.height) * 2 + 1,
+    ), this.#camera);
+
+    const reach = 12;
+    let nearest = null;
+    let nearestDistance = reach;
+    for (const { object, marker } of this.#markerManager.getMarkerMap().values()) {
+      if (!object.visible) continue;
+      const position = object.getWorldPosition(new Vector3());
+      const place = this.#worldToClient(position);
+      const onMarker = raycaster.intersectObject(object).length > 0;
+      const fromCentre = Math.hypot(clientX - place.clientX, clientY - place.clientY);
+      const distance = onMarker ? Math.min(fromCentre, reach - 1) : fromCentre; // some are larger
+      if (distance >= nearestDistance || isBehindPlanet(position, this.#camera.position)) continue;
+      nearestDistance = distance;
+      nearest = marker;
+    }
+    return nearest;
+  }
+
+  /**
    * Check if client coordinates land on a callout label (CSS2D overlay).
    * Returns the same hit shape as hitTest, or null.
    */
@@ -851,9 +868,22 @@ export class ThreeGlobeRenderer {
     this.#dirty = true;
   }
 
+  /** Shows the "hover" and "click" labels of these markers, and no others. */
+  setOpenCallouts(markerIds) {
+    this.#openCallouts = markerIds;
+    this.#applyOpenCallouts();
+  }
+
+  #applyOpenCallouts() {
+    const markers = this.#markerManager.getMarkerMap();
+    this.#calloutManager.setOpen(this.#openCallouts.filter((id) => markers.get(id)?.object.visible));
+    this.#lastCameraJson = ''; // the next frame works out which labels show
+    this.#dirty = true;
+  }
+
   filterCallouts(matchingIds) {
     this.#calloutManager.filterCallouts(matchingIds);
-    this.#dirty = true;
+    this.#applyOpenCallouts();
   }
 
   filterMarkers(matchingIds) {
@@ -1388,20 +1418,6 @@ export class ThreeGlobeRenderer {
             this.#container.dispatchEvent(event);
           });
           continue;
-        }
-        const mode = object.userData?.calloutMode;
-        if (mode === 'hover') {
-          div.addEventListener('mouseenter', () => this.#calloutManager.showCallout(id));
-          div.addEventListener('mouseleave', () => this.#calloutManager.hideCallout(id));
-        } else if (mode === 'click') {
-          div.addEventListener('click', () => {
-            const data = this.#calloutManager.getCalloutData()?.get(id);
-            if (data?.visible) {
-              this.#calloutManager.hideCallout(id);
-            } else {
-              this.#calloutManager.showCallout(id);
-            }
-          });
         }
         div.addEventListener('click', () => {
           const markerData = this.#markerManager.getMarkerMap()?.get(id);
