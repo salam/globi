@@ -270,7 +270,8 @@ export class CalloutManager {
       div.className = 'globe-callout-label';
       div.dataset.markerId = id;
       div.textContent = data.label;
-      div.setAttribute('role', 'status');
+      // Screen readers announce changes of a "status", so not for labels that open under the pointer
+      div.setAttribute('role', data.mode === 'always' ? 'status' : 'note');
       div.setAttribute('aria-label', data.label);
       div.setAttribute('tabindex', '0');
       const c = data.color || LEADER_COLOR_DEFAULT;

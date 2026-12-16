@@ -29,8 +29,8 @@ function open(t, projection, { markers = [HOVER, HOVER_2, CLICK, CLICK_2, ALWAYS
   // On the flat map a label stands 16 px above its marker; "Always" is 30 degrees south
   const perDegree = (Number.parseFloat(label(viewer, 'Always')?.style.top) + 16 - CENTER[1]) / 30;
 
-  const send = (type, [clientX, clientY], more, target = stage) => {
-    const event = new window.MouseEvent(type, { bubbles: true, clientX, clientY });
+  const send = (type, [clientX, clientY], { button = 0, ...more } = {}, target = stage) => {
+    const event = new window.MouseEvent(type, { bubbles: true, clientX, clientY, button });
     target.dispatchEvent(Object.assign(event, { pointerId: 1, pointerType: 'mouse', ...more }));
   };
   const at = ({ lat, lon }) => {
@@ -52,9 +52,14 @@ function open(t, projection, { markers = [HOVER, HOVER_2, CLICK, CLICK_2, ALWAYS
     at,
     send,
     moveTo: (place) => { send('mousemove', place); draw(); },
-    click: (place) => press(place),
-    tap: (place) => press(place, { pointerType: 'touch' }),
-    clickLabel: (id) => press([5, 5], {}, label(viewer, id)),
+    click: (place, more) => press(place, more),
+    tap: (place, pointerType = 'touch') => press(place, { pointerType }),
+    // Labels and group buttons
+    clickLabel: (text, place = [5, 5]) => {
+      press(place, {}, label(viewer, text));
+      label(viewer, text)?.click();
+      draw();
+    },
     leave: () => { stage.dispatchEvent(new window.MouseEvent('mouseleave')); draw(); },
     shown: () => texts(viewer).filter(isSeen).map((div) => div.textContent).sort(),
   };
@@ -148,6 +153,19 @@ for (const projection of PROJECTIONS) {
     assert.deepEqual(shown(), ['Always']);
     click(at(HOVER));
     assert.deepEqual(shown(), ['Always'], 'with a mouse it only shows while pointing');
+  });
+
+  test(name('a pen opens hover labels as a finger does, and the right button opens nothing'), (t) => {
+    const { shown, tap, click, at } = open(t, projection);
+    tap(at(HOVER), 'pen');
+    assert.deepEqual(shown(), ['Always', 'Hover']);
+    tap(SEA, 'pen');
+    assert.deepEqual(shown(), ['Always']);
+    click(at(CLICK), { button: 2 });
+    assert.deepEqual(shown(), ['Always']);
+    click(at(CLICK));
+    click(SEA, { button: 2 });
+    assert.deepEqual(shown(), ['Always', 'Click'], 'nor does it close one');
   });
 
   test(name('filters and searches open no labels, and a hidden marker has none'), (t) => {
@@ -247,6 +265,32 @@ test('on the globe, clicking an open label keeps it open', (t) => {
   assert.deepEqual(shown(), ['Always', 'Click']);
   clickLabel('Always');
   assert.deepEqual(shown(), ['Always'], 'another marker');
+});
+
+test('on the globe, an open label stays while its group opens and closes', (t) => {
+  const markers = Array.from({ length: 5 }, (_, i) => marker(`M${i}`, 0, i * 0.5, { calloutMode: 'click' }));
+  const { shown, click, clickLabel, at, send, draw } = open(t, 'globe', { markers });
+  click(at(markers[1]));
+  assert.deepEqual(shown(), ['5 markers', 'M1']);
+  clickLabel('5 markers', at(markers[4]));
+  assert.deepEqual(shown(), ['M0', 'M1', 'M2', 'M3', 'M4'], 'the button is not a click on the marker behind it');
+  send('pointerdown', SEA);
+  draw();
+  assert.deepEqual(shown(), ['5 markers', 'M1'], 'pressing the globe closes the group only');
+  send('pointerup', SEA);
+  draw();
+  assert.deepEqual(shown(), ['5 markers']);
+  click(at(markers[1]));
+  click(at(markers[1]));
+  assert.deepEqual(shown(), ['5 markers', 'M1']);
+});
+
+test('on the globe, labels that open under the pointer are not announced one by one', (t) => {
+  const { viewer, click, moveTo, at } = open(t, 'globe');
+  moveTo(at(HOVER));
+  click(at(CLICK));
+  const role = (id) => label(viewer, id).getAttribute('role');
+  assert.deepEqual([role('Always'), role('Hover'), role('Click')], ['status', 'note', 'note']);
 });
 
 test('the flat map keeps waiting labels readable for screen readers', (t) => {

@@ -523,6 +523,7 @@ export class ThreeGlobeRenderer {
               e.stopPropagation();
               const cid = div.dataset.clusterId;
               this.#calloutManager.toggleCluster(cid);
+              this.#applyOpenCallouts();
               // Fire cluster click event
               const clusterMembers = [...(this.#calloutManager.getCalloutData().entries())]
                 .filter(([mid, d]) => d.marker?._clusterId === cid && mid !== cid)
@@ -556,6 +557,7 @@ export class ThreeGlobeRenderer {
           this.#container.addEventListener('pointerdown', (e) => {
             if (!e.target.closest('.globe-callout-badge') && !e.target.closest('.globe-callout-label')) {
               this.#calloutManager.collapseAllClusters();
+              this.#applyOpenCallouts();
             }
           });
           this.#clusterCollapseListenerAdded = true;
@@ -1418,6 +1420,7 @@ export class ThreeGlobeRenderer {
             e.stopPropagation();
             const cid = div.dataset.clusterId;
             this.#calloutManager.toggleCluster(cid);
+            this.#applyOpenCallouts();
             const clusterMembers = [...(this.#calloutManager.getCalloutData().entries())]
               .filter(([mid, d]) => d.marker?._clusterId === cid && mid !== cid)
               .map(([mid]) => mid);

@@ -725,7 +725,7 @@ export class GlobiViewerElement extends HTMLElement {
     y: 0,
     ts: 0,
     travel: 0,
-    label: null,
+    pressed: null,
   };
   // The markers whose "hover" or "click" label is open
   #openCallouts = { pointed: null, chosen: null };
@@ -1755,7 +1755,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#drag.y = event.clientY;
     this.#drag.ts = performance.now();
     this.#drag.travel = 0;
-    this.#drag.label = event.target.closest?.('.globe-callout-label')?.dataset.markerId ?? null;
+    this.#drag.pressed = event.target.closest?.('.globe-callout-label, .globe-callout-badge')?.dataset ?? null;
 
     // Surface grab: find the geographic point under the cursor
     const grabLatLon = this.#controller.screenToLatLon(event.clientX, event.clientY);
@@ -1846,13 +1846,14 @@ export class GlobiViewerElement extends HTMLElement {
 
   /** A click on a marker or its label opens it, if it waits for one. Any other click closes it. */
   #chooseCallout(event) {
-    const { label } = this.#drag;
-    const marker = label
-      ? this.#currentScene.markers.find(({ id }) => id === label)
+    const { clusterId, markerId } = this.#drag.pressed ?? {};
+    if (clusterId) return; // the button of a group
+    const marker = markerId
+      ? this.#currentScene.markers.find(({ id }) => id === markerId)
       : this.#controller.markerAt(event.clientX, event.clientY);
     const mode = marker?.calloutMode;
-    // A finger can't point without touching, so a tap also opens "hover" labels
-    const opens = mode === 'click' || (mode === 'hover' && event.pointerType === 'touch');
+    // A finger can't point without touching, so a tap also opens "hover" labels. A pen acts the same.
+    const opens = mode === 'click' || (mode === 'hover' && event.pointerType !== 'mouse');
     this.#openCallout({ chosen: opens ? marker.id : null });
   }
 
@@ -1878,7 +1879,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#controller.resumeIdleRotation();
 
     const isClick = this.#drag.travel < 6;
-    if (isClick && event.type === 'pointerup') this.#chooseCallout(event);
+    if (isClick && event.type === 'pointerup' && event.button === 0) this.#chooseCallout(event);
     if (isClick) {
       const hit = this.inspectAt(event.clientX, event.clientY);
       if (hit || this.#inspectMode) return;
