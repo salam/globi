@@ -66,6 +66,22 @@ describe('DataSourceEditor', () => {
     assert.equal(saved[0].name, 'Test Source');
   });
 
+  // BUG54
+  it('stays open when the change is refused, so nothing typed is lost', () => {
+    const scene = {
+      markers: [], paths: [], arcs: [], regions: [],
+      dataSources: [{ id: 'src-1', name: 'A book', shortName: 'B', url: '', description: '', license: '' }],
+    };
+    let accept = false;
+    new DataSourceEditor({ getScene: () => scene, onChange: () => accept }).open();
+    const save = () => [...document.querySelectorAll('.preview-btn')].find(b => b.textContent === 'Save').click();
+    save();
+    assert.ok(document.querySelector('.modal-overlay'), 'refused: still open');
+    accept = true;
+    save();
+    assert.ok(!document.querySelector('.modal-overlay'), 'accepted: closed');
+  });
+
   it('filters out sources with empty name on save', () => {
     const scene = {
       markers: [], paths: [], arcs: [], regions: [],

@@ -20,6 +20,11 @@ export class UndoRedo {
     this._maxDepth = maxDepth;
   }
 
+  /** A copy of the latest recorded state. */
+  get current() {
+    return JSON.parse(JSON.stringify(this._undoStack[this._undoStack.length - 1]));
+  }
+
   /** True when there is a previous state to revert to. */
   get canUndo() {
     return this._undoStack.length > 1;
