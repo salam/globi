@@ -2,6 +2,7 @@
 
 ## Version 1.0.14 (Wed, Dec 16 17:43)
 
+* "Try the Editor" always opens Studio close to the ships, also while the page is still loading
 * Reloading the page keeps Studio open, with your changes and the view you had
 * You can link straight to a map in Studio: add `#!studio=` and the id of the globe to the page address, for example `https://globi.world/#!studio=viewer-hormuz`
 

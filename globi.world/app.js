@@ -1,4 +1,5 @@
 import { registerGlobiViewer } from '../src/components/globi-viewer.js';
+import { startIntro } from './intro.js';
 import { connectStudioButton } from './studio-button.js';
 import { studioTarget } from '../src/components/studioAddress.js';
 import { loadIssRealtimeExample } from '../src/examples/loaders.js';
@@ -1116,13 +1117,12 @@ function applyViewerTheme(viewer, t) {
 const THEME_LIGHT = { fg: '#222222', bg: 'rgba(255, 255, 255, 0.92)', border: 'rgba(0, 0, 0, 0.18)', linkColor: '#3b5998', linkHover: '#2d4373' };
 const THEME_SEPIA = { fg: '#5a4a2f', bg: 'rgba(245, 240, 225, 0.95)', border: 'rgba(139, 115, 85, 0.3)', linkColor: '#6b5d45', linkHover: '#3d3424' };
 
-const HORMUZ_CENTER = { lat: 26.56, lon: 56.25 };
-const HORMUZ_ZOOM = 2.7;
-let hormuzIntro = null; // { timer, endsAt } once the globe has started
+let hormuzIntro = null;
 
 async function initHormuz(viewer) {
   viewer.setScene(hormuzScene);
-  viewer.flyTo(HORMUZ_CENTER, { zoom: 0.8, durationMs: 0 });
+  // Dolly shot: from a wide establishing view to a close-up of the strike group
+  hormuzIntro = startIntro(viewer, { lat: 26.56, lon: 56.25 }, { fromZoom: 0.8, toZoom: 2.7 });
 
   requestAnimationFrame(() => {
     applyViewerTheme(viewer, THEME_LIGHT);
@@ -1131,22 +1131,12 @@ async function initHormuz(viewer) {
     const legendBtn = viewer.shadowRoot?.querySelector('.legend-toggle');
     if (legendBtn) legendBtn.click();
   });
-
-  // Dolly shot: animate from wide establishing view to close-up on strike group
-  const timer = setTimeout(() => {
-    viewer.flyTo(HORMUZ_CENTER, { zoom: HORMUZ_ZOOM, durationMs: 3000 });
-  }, 1000);
-  hormuzIntro = { timer, endsAt: performance.now() + 4000 };
 }
 
 /** Studio copies what the globe shows, so load it if needed and skip to the end of the dolly shot. */
 function settleHormuz(viewer) {
   if (!startedViewers.has(viewer.id)) startViewer(viewer);
-  if (performance.now() < hormuzIntro.endsAt) {
-    clearTimeout(hormuzIntro.timer);
-    viewer.flyTo(HORMUZ_CENTER, { zoom: HORMUZ_ZOOM, durationMs: 0 });
-    hormuzIntro.endsAt = 0;
-  }
+  hormuzIntro.skip();
 }
 
 async function initMidway(viewer) {
