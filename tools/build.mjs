@@ -7,7 +7,7 @@
  */
 
 import { build } from 'esbuild';
-import { mkdirSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,7 +25,20 @@ import { registerGlobiViewer } from './src/components/globi-viewer.js';
 registerGlobiViewer();
 `;
 
+// Source files sit two folders below the package root, the bundles in dist/
+// only one. Shorten the asset paths so they still point into the package (BUG53).
+const assetPaths = {
+  name: 'asset-paths',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]src[\\/]renderer[\\/][^\\/]+\.js$/ }, ({ path }) => ({
+      contents: readFileSync(path, 'utf8').replaceAll("new URL('../../assets/", "new URL('../assets/"),
+      loader: 'js',
+    }));
+  },
+};
+
 const sharedOpts = {
+  plugins: [assetPaths],
   bundle: true,
   format: 'esm',
   target: ['es2022'],
