@@ -1844,7 +1844,9 @@ export class GlobiViewerElement extends HTMLElement {
   #onHoverMove(event) {
     if (this.#drag.active || !this.#controller) return;
     const hit = this.#controller.hitTest(event.clientX, event.clientY);
-    const marker = this.#controller.markerAt(event.clientX, event.clientY);
+    // Looking for the marker takes time, so only where a label waits for the mouse
+    const waits = this.#currentScene.markers.some(({ calloutMode }) => calloutMode === 'hover');
+    const marker = waits ? this.#controller.markerAt(event.clientX, event.clientY) : null;
     const pointed = marker?.calloutMode === 'hover' ? marker.id : null;
     this.#openCallout({ pointed });
     this.#stage.style.cursor = hit || pointed ? 'pointer' : '';
