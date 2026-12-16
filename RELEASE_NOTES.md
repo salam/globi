@@ -1,6 +1,6 @@
 # Release Notes
 
-## Version 1.0.13 (Wed, Dec 16 12:05)
+## Version 1.0.14 (Wed, Dec 16 17:43)
 
 * Maps can now follow the International Space Station live: add `"live": "iss"` to a map, and the station moves on the globe and in map view, together with its name and its recent orbit
 * The station's description always says when it was there, so a copied or exported map never looks newer than it is
@@ -17,6 +17,19 @@
 * In map view, the names of markers are easier to read in light and dark themes, and no longer lie on their dots
 * Maps of the Earth with sunlight now show day and night where they really are. Before, the wrong side of the planet was lit, so every such map looks different now
 * On these maps, the night side is now really dark, with the lights of the cities. The ready-made examples and maps with the fixed light or with their own picture of the Earth have no night side, as before
+* Reloading the page keeps Studio open, with your changes and the view you had
+* You can link straight to a map in Studio: add `#!studio=` and the id of the globe to the page address, for example `https://globi.world/#!studio=viewer-hormuz`
+
+## Version 1.0.13 (Wed, Dec 16 11:46)
+
+* Pinch with two fingers on your trackpad to zoom the globe smoothly, also in Safari
+* Pinch to zoom now works on phones, tablets and other touchscreens
+* On phones, you can scroll past a globe in a page: one finger up or down scrolls the page, one finger sideways turns the globe, and two fingers move and zoom it
+* In full screen, or when the page has nothing to scroll, one finger turns the globe in every direction
+* Dragging next to the globe now turns it in the direction you drag
+* Map view: dragging next to the map no longer makes the view get stuck
+* Map view: zooming is smoother and uses less memory
+* Zooming near the date line (the Pacific) no longer makes the globe jump
 
 ## Version 1.0.12 (Wed, Dec 16 07:21)
 

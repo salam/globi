@@ -1094,6 +1094,8 @@ export class ThreeGlobeRenderer {
   #updateCameraDistance() {
     if (!this.#camera) return;
     this.#camera.position.set(0, 0, CAMERA_BASE_DISTANCE / this.#zoom);
+    // screenToLatLon may be asked again before the next frame is drawn
+    this.#camera.updateMatrixWorld();
   }
 
   #rebuildForTheme(planet, palette) {

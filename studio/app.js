@@ -2,6 +2,7 @@
 import { registerGlobiViewer } from '../src/components/globi-viewer.js';
 registerGlobiViewer();
 import { readScene } from './state/sessionTransfer.js';
+import { readDraft, writeDraft } from './state/draft.js';
 import { exportSceneToGeoJSON } from '../src/io/geojson.js';
 import { showModal } from './components/modal.js';
 import { EditorStore } from './state/editorStore.js';
@@ -64,13 +65,19 @@ export async function boot() {
 
   // Load scene from sessionStorage, else from the overlay's viewer, or create empty
   const transferred = await readScene();
-  let scene = transferred || overlay?.viewer.exportScene?.() || EMPTY_SCENE;
+  // After a reload: the changes and the view. Without changes the page's own map is newer.
+  const draftName = overlay?.name ?? '';
+  const draft = !overlay && transferred ? null : readDraft(draftName);
+  const draftScene = draft?.isEdited || !overlay ? draft?.scene : null;
+  let scene = draftScene || transferred || overlay?.viewer.exportScene?.() || EMPTY_SCENE;
 
   // Extract embedded camera state (set by viewer on Open Studio)
-  const _initialCameraState = scene._cameraState || null;
+  const _initialCameraState = draft?.camera || scene._cameraState || null;
   delete scene._cameraState;
 
   let isDirty = false;
+  // Stays true after saving to a file: the page doesn't have the changes
+  let isEdited = draft?.isEdited ?? false;
 
   function setDirty(value) {
     isDirty = value;
@@ -84,9 +91,17 @@ export async function boot() {
         e.returnValue = '';
       }
     }, { signal });
+
+    const keepForReload = () => writeDraft(draftName, { scene, camera: viewer?.getCameraState?.() ?? null, isDirty, isEdited });
+    window.addEventListener('pagehide', keepForReload, { signal });
+    // Phones can drop a page in the background without any pagehide
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') keepForReload();
+    }, { signal });
   }
 
   // State
+  if (draft?.isDirty) setDirty(true);
   const editorStore = new EditorStore();
   const undoRedo = new UndoRedo(50);
   undoRedo.push(scene);
@@ -219,6 +234,7 @@ export async function boot() {
 
   function recordScene(newScene) {
     scene = newScene;
+    isEdited = true;
     setDirty(true);
     undoRedo.push(scene);
   }
@@ -308,6 +324,8 @@ export async function boot() {
     }
   }
 
+  let beforeDrag = null; // what to go back to when a drag is cancelled
+
   const selectTool = new SelectTool({
     controller: controllerProxy,
     onSelect: (entity) => {
@@ -339,6 +357,16 @@ export async function boot() {
       arc.maxAltitude = parseFloat(newAlt.toFixed(3));
       pushScene(scene);
       showArcHandle(id);
+    },
+    onDragStart: () => { beforeDrag = { history: undoRedo.mark(), isDirty }; },
+    onDragCancel: () => {
+      if (!undoRedo.reset(beforeDrag.history)) return;
+      scene = undoRedo.current;
+      setDirty(beforeDrag.isDirty);
+      if (viewer.setScene) viewer.setScene(scene, { keepView: true });
+      updateUI();
+      const [selectedId] = editorStore.getState().selectedIds;
+      if (scene.arcs?.some((arc) => arc.id === selectedId)) showArcHandle(selectedId);
     },
   });
 
@@ -472,11 +500,27 @@ export async function boot() {
   let _ptrDown = null;   // { x, y } at pointerdown
   let _ptrId = null;     // active pointerId
   let _ptrTravel = 0;    // accumulated movement
-  let _ptrCaptured = false;
+  let _ptrCaptured = false; // a tool holds the gesture, whichever of its fingers lift
   let _lastTapTime = 0;
+  const _pointers = new Set(); // ids of the pointers that are down
+  let _isPinch = false;  // from the second finger down to the last one up
 
   // Capture phase: fires before the viewer's shadow DOM handler
   viewportEl.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || e.isPrimary) _pointers.clear();
+    _pointers.add(e.pointerId);
+    if (_pointers.size > 1) {
+      // A pinch belongs to the viewer, unless a tool already holds the first finger
+      if (!_isPinch) routeEvent('handleCancel', e);
+      _isPinch = true;
+      if (_ptrCaptured) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      return;
+    }
+    _isPinch = false;
+
     _ptrDown = { x: e.clientX, y: e.clientY };
     _ptrId = e.pointerId;
     _ptrTravel = 0;
@@ -506,6 +550,7 @@ export async function boot() {
   }, true);
 
   viewportEl.addEventListener('pointermove', (e) => {
+    if (_isPinch) return;
     // Track drag distance when pointer is pressed
     if (_ptrId === e.pointerId && _ptrDown) {
       _ptrTravel += Math.abs(e.clientX - _ptrDown.x) + Math.abs(e.clientY - _ptrDown.y);
@@ -516,28 +561,37 @@ export async function boot() {
     routeEvent('handleMouseMove', e);
   });
 
-  viewportEl.addEventListener('pointerup', (e) => {
+  function onPointerEnd(e) {
+    const wasPinch = _isPinch;
+    _pointers.delete(e.pointerId);
+    if (_pointers.size === 0) _isPinch = false;
     if (_ptrId !== e.pointerId) return;
-    routeEvent('handleMouseUp', e);
 
-    // Synthesize click/dblclick (suppressed by viewer's preventDefault)
-    if (_ptrTravel < 6) {
-      const now = Date.now();
-      if (now - _lastTapTime < 400) {
-        routeEvent('handleDoubleClick', e);
-      } else {
-        routeEvent('handleClick', e);
+    if (e.type === 'pointercancel') {
+      routeEvent('handleCancel', e);
+    } else if (!wasPinch) {
+      routeEvent('handleMouseUp', e);
+
+      // Synthesize click/dblclick (suppressed by viewer's preventDefault)
+      if (_ptrTravel < 6) {
+        const now = Date.now();
+        if (now - _lastTapTime < 400) {
+          routeEvent('handleDoubleClick', e);
+        } else {
+          routeEvent('handleClick', e);
+        }
+        _lastTapTime = now;
       }
-      _lastTapTime = now;
     }
 
-    if (_ptrCaptured && viewportEl.hasPointerCapture(e.pointerId)) {
+    if (viewportEl.hasPointerCapture?.(e.pointerId)) {
       viewportEl.releasePointerCapture(e.pointerId);
     }
     _ptrDown = null;
     _ptrId = null;
-    _ptrCaptured = false;
-  });
+  }
+  viewportEl.addEventListener('pointerup', onPointerEnd);
+  viewportEl.addEventListener('pointercancel', onPointerEnd);
 
   // --- Live camera display updates ---
   viewer.addEventListener('cameraChange', (e) => {

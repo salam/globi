@@ -124,6 +124,8 @@ export class ContextMenu {
   }
 
   #onTouchStart(event) {
+    // A second finger makes it a pinch, not a long press
+    this.#cancelLongPress();
     if (event.touches.length !== 1) return;
     const touch = event.touches[0];
     this.#longPressPos = { x: touch.clientX, y: touch.clientY };

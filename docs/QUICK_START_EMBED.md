@@ -116,6 +116,8 @@ Viewer UI options:
 
 Let visitors edit the globe:
 - `openStudio()` opens the globe in Globi Studio on top of your page, for example when a button is clicked
+- A link that ends in `#!studio=my-map` opens Studio directly, if your globe has `id="my-map"`. Give each globe an `id`; without one, Globi counts the globes on the page (`#!studio=1`)
+- If your site keeps its own page address after the `#` (such as `#/maps/5`), Globi leaves it alone, and Studio closes on a reload
 - It needs the `studio/` folder or `globi-studio.js` from Globi on the same server as the Globi script
 
 Available built-ins:
@@ -147,9 +149,12 @@ world.addEventListener('markerClick', (event) => {
 });
 ```
 
-## 4) Keyboard and mouse controls
+## 4) Keyboard, mouse and touch controls
 - Drag: rotate/pan view
-- Mouse wheel: zoom
+- Mouse wheel, or two-finger swipe up/down on a trackpad: zoom
+- Pinch on a trackpad or touchscreen: zoom
+- Touchscreen, when the globe is part of a longer page: one finger up/down scrolls the page, one finger sideways turns the globe, two fingers move it in any direction
+- Touchscreen, in full screen or on a page with nothing to scroll: one finger turns the globe in any direction
 - Arrow keys: move view
 - `+` / `-`: zoom
 - Fullscreen button: enter/exit fullscreen

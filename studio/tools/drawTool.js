@@ -80,6 +80,9 @@ export class DrawTool {
     if (latLon) this._points.push({ lat: latLon.lat, lon: latLon.lon, alt: 0 });
   }
 
+  /** The press turned into a pinch, or the browser took it away: drop the stroke. */
+  handleCancel() { this._drawing = false; this._points = []; }
+
   handleMouseUp() {
     if (!this._drawing) return;
     this._drawing = false;

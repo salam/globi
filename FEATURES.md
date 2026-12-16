@@ -52,6 +52,8 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] Default to Earth when no base data is provided.
 - [x] Add planet/moon preset toggle (8 planets + 5 popular moons).
 - [x] Add rotation, zoom, pan for mouse/touch/keyboard.
+- [x] Pinch to zoom on trackpads (Chrome, Firefox, Edge, Safari) and touchscreens, on the globe and the flat map.
+- [x] On touchscreens, let one finger up or down scroll the page around the globe; use one finger for everything in full screen or when nothing scrolls.
 - [x] Add surface-grab drag rotation (grab point tracks cursor, zoom-scaled sensitivity, no inertia).
 - [x] Add fullscreen toggle and ESC listener.
 - [x] Make renderer responsive to container size changes.
@@ -266,6 +268,8 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] Homepage button "Try the Editor" opens Studio with the first globe on the page (seven languages)
 - [x] Public `openStudio()` method on `<globi-viewer>`
 - [x] Studio is part of the website build (`_site/studio/`)
+- [x] Page address `#!studio=<id of the globe>` while Studio is open: reload, links and the Back button work
+- [x] Changes and view in Studio survive a reload, also in standalone Studio (kept in the browser tab)
 - [x] Animation engine easing support (named presets + cubic-bezier via Newton-Raphson)
 - [x] Visibility time ranges in scene schema (markers, arcs, paths)
 - [x] Camera animation array in scene schema

@@ -301,6 +301,7 @@ body { background: #0d0d1a; color: #ccc; font-family: -apple-system, BlinkMacSys
   background: #080814;
   position: relative;
   overflow: hidden;
+  touch-action: none; /* Studio never scrolls, also not the page around an iframe */
 }
 .viewport globi-viewer { display: block; width: 100%; height: 100%; }
 

@@ -1,3 +1,6 @@
+import { clearStudioAddress, setStudioAddress, studioName, studioTarget } from '../src/components/studioAddress.js';
+import { clearDraft } from './state/draft.js';
+
 /**
  * StudioOverlay -- injects Globi Studio as a full-page overlay.
  * Reparents an existing <globi-viewer> into the overlay viewport,
@@ -17,6 +20,11 @@ export class StudioOverlay {
     // Set by the single-file bundle, which brings its own CSS and app
     this._cssInjected = false;
     this._appBundled = false;
+
+    /** Names the globe in the page address and in the tab's storage. */
+    this.name = null;
+    this._previousHash = '';
+    this._onHashChange = () => this._followAddress();
 
     /** Called after closing, so the app can drop its event listeners. */
     this.onClose = null;
@@ -46,6 +54,16 @@ export class StudioOverlay {
   async open() {
     // Also covers "Open Studio" chosen from the viewer inside Studio
     if (this._overlayEl || window.__studioOverlay) return;
+
+    // Global ref for app.js: viewer lookup, unsaved state and closeStudio action.
+    // Set before the address, which makes a viewer open Studio if none is open.
+    window.__studioOverlay = this;
+
+    // A fresh start, unless the address already asked for this globe: after a reload
+    this.name = studioName(this._viewer);
+    if (studioTarget() !== this.name) clearDraft(this.name);
+    this._previousHash = setStudioAddress(this.name);
+    window.addEventListener('hashchange', this._onHashChange);
 
     // Remember original DOM position
     this._originalParent = this._viewer.parentElement;
@@ -113,9 +131,6 @@ export class StudioOverlay {
     document.body.appendChild(this._overlayEl);
     this._restoreView(this._originalView);
 
-    // Global ref for app.js: viewer lookup, unsaved state and closeStudio action
-    window.__studioOverlay = this;
-
     if (this._appBundled) return;
 
     // Boot Studio app. Called explicitly because the module is cached, so its
@@ -126,6 +141,13 @@ export class StudioOverlay {
     } catch (err) {
       console.warn('Studio app boot failed:', err.message);
     }
+  }
+
+  /** Closes Studio when the address no longer names this globe, e.g. after the Back button. */
+  _followAddress() {
+    if (studioTarget() === this.name) return;
+    this.close();
+    if (this._overlayEl) setStudioAddress(this.name); // the user wants to stay
   }
 
   close() {
@@ -140,6 +162,9 @@ export class StudioOverlay {
 
     this.onClose?.();
     this.onClose = null;
+    window.removeEventListener('hashchange', this._onHashChange);
+    if (studioTarget() === this.name) clearStudioAddress(this._previousHash);
+    clearDraft(this.name);
 
     // Restore viewer to original DOM position
     if (this._originalParent) {

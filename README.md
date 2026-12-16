@@ -178,7 +178,7 @@ Built-in support for English, German, French, and Italian. Marker names and desc
 | | Callouts | Spatially anchored labels with leader lines, per-marker color, and mode (always/hover/click/none) |
 | | Callout Clustering | Nearby markers auto-stack (2–3) or collapse into expandable group badges (4+); zoom-aware |
 | | Filters | Scene-defined filter groups (category, time range) with viewer dropdown; markers hide/show by category |
-| **Interaction** | Navigation | Mouse drag, scroll-zoom, touch pinch/rotate, and full keyboard control |
+| **Interaction** | Navigation | Mouse drag, scroll-zoom, pinch-zoom on trackpads and touchscreens, and full keyboard control |
 | | Surface-Grab Drag | Grab point tracks cursor like a physical ball; sensitivity scales with zoom level |
 | | Fly-To | Click a legend entry or search result to animate the camera to any marker |
 | | Fulltext Search | Type to filter markers by name, description, or ID; single match flies to marker |
