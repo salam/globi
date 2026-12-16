@@ -10,10 +10,18 @@ export function issService() {
     requests: [],
     down: false,
     answer: undefined, // instead of positions
+    slow: false, // answers only when a test calls `respond()` of the request
     fetch: async (url, { signal } = {}) => {
       if (!String(url).includes('api.wheretheiss.at')) return new Promise(() => {});
       const timestamps = new URL(url).searchParams.get('timestamps').split(',').map(Number);
-      service.requests.push({ url, timestamps, signal });
+      const request = { url, timestamps, signal };
+      service.requests.push(request);
+      if (service.slow) {
+        await new Promise((resolve, reject) => {
+          request.respond = resolve;
+          signal.addEventListener('abort', () => reject(signal.reason));
+        });
+      }
       if (service.down) throw new TypeError('Failed to fetch');
       return {
         ok: true,

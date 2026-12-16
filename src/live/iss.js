@@ -9,6 +9,7 @@ const EARTH_RADIUS_KM = 6371;
 const MINUTE_MS = 60_000;
 const REFRESH_MS = 5 * MINUTE_MS;
 const RETRY_MS = MINUTE_MS;
+const TIME_LIMIT_MS = MINUTE_MS / 2;
 // How often the moving station is written into the map, for the legend, the search and copies
 const RECORD_MS = 1000;
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -160,12 +161,14 @@ export function issItems(scene, { waypoints, velocityKmh }, timeMs) {
   const { name, ...recorded } = scene.markers.find(({ id }) => id === ISS_MARKER_ID) ?? {};
   const path = createIssPath([...points, place]);
   const { lat, lon, alt, description, category } = marker;
+  const timestamp = new Date(timeMs).toISOString();
   return {
     markers: [{
       ...marker,
       ...recorded,
       ...(Object.values(name ?? {}).some(Boolean) ? { name } : {}),
-      ...{ lat, lon, alt, description, category },
+      ...{ lat, lon, alt, description, category, timestamp },
+      callout: '', // often holds a time as well
       velocityKmh: marker.velocityKmh,
       // The viewer moves the station, so that copies of the map show one moment
       orbitWaypoints: null,
@@ -269,15 +272,18 @@ export class LiveIss {
   }
 
   #fetch = async () => {
+    this.#request?.abort();
     const request = new AbortController();
     this.#request = request;
+    const limit = this.#setTimer(() => request.abort(), TIME_LIMIT_MS);
     let track = null;
     try {
       track = await fetchTrack(this.#fetchImpl, this.#now(), request.signal);
     } catch {
-      // No connection, or the service is down: what is on show stays
+      // No connection, the service is down or too slow: what is on show stays
     }
-    if (request.signal.aborted) return;
+    this.#clearTimer(limit);
+    if (this.#request !== request) return; // stopped in the meantime
     this.#request = null;
     this.#nextFetchAt = this.#now() + (track ? REFRESH_MS : RETRY_MS);
     this.#planFetch();
@@ -297,7 +303,7 @@ export class LiveIss {
     const place = positionAt(this.#track.waypoints, now);
     if (!place) {
       // After a long break, e.g. a laptop that slept. The station stays until the next answer.
-      this.#planFetch();
+      if (!this.#request) this.#planFetch();
       return;
     }
     if (Math.abs(now - this.#recordedAt) >= RECORD_MS) {

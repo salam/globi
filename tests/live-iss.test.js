@@ -83,7 +83,7 @@ test('issItems keeps what the author chose, but no old place, date or orbit', ()
   const recorded = normalizeScene({
     markers: [{
       id: 'iss-current', lat: 9, lon: 9, name: { en: 'International Space Station', de: 'Raumstation' }, color: '#123456', calloutMode: 'hover', visible: false,
-      description: { en: 'Old', de: 'Alt' }, orbitWaypoints: [{}, {}], fetchedAtMs: 1,
+      description: { en: 'Old', de: 'Alt' }, orbitWaypoints: [{}, {}], fetchedAtMs: 1, timestamp: '2025-01-01T00:00:00Z', callout: 'Time: 2025-01-01',
     }],
     paths: [{ id: 'iss-recent-orbit', points: [{ lat: 9, lon: 9 }, { lat: 9, lon: 10 }], color: '#654321' }],
     dataSources: [{ id: 'station', name: 'ISS', shortName: 'ISS', url: 'https://wheretheiss.at/' }],
@@ -92,6 +92,7 @@ test('issItems keeps what the author chose, but no old place, date or orbit', ()
   assert.deepEqual([marker.name.de, marker.color, marker.calloutMode, marker.visible], ['Raumstation', '#123456', 'hover', false]);
   assert.deepEqual(marker.description, { en: 'Position on 16 Dec 2026, 10:42 UTC. Speed 27,600 km/h.' });
   assert.deepEqual([marker.lat, marker.category, marker.orbitWaypoints, marker.fetchedAtMs], [0, 'iss', null, null]);
+  assert.deepEqual([marker.timestamp, marker.callout], ['2026-12-16T10:42:00.000Z', '']);
   assert.equal(path.color, '#654321');
   assert.equal(path.points.length, 3);
   assert.deepEqual(dataSources.map(({ id }) => id), ['station'], 'the same source under another id');
@@ -138,8 +139,12 @@ function setUp() {
       frames.clear();
       due.forEach((fn) => fn());
     },
-    async pass(ms) {
+    async pass(ms, { asleep = false } = {}) {
       const end = now + ms;
+      if (asleep) {
+        now = end;
+        return;
+      }
       for (;;) {
         const next = [...timers].filter(([, timer]) => timer.at <= end).sort(([, a], [, b]) => a.at - b.at)[0];
         if (!next) break;
@@ -247,6 +252,42 @@ test('stop ends everything, also an answer on its way', async () => {
   assert.equal(service.requests[0].signal.aborted, true);
   await asked;
   assert.deepEqual([records.length, timers.size, frames.size, listeners.size], [0, 0, 0, 0]);
+});
+
+test('the positions run out while a request is under way: no second one, and stop ends it', async () => {
+  const { live, service, pass, frame, records, timers, frames } = setUp();
+  live.start();
+  await pass(0);
+  service.slow = true;
+  await pass(5 * MINUTE);
+  assert.equal(service.requests.length, 2);
+  // The computer sleeps: no timers, but the next frame comes an hour later
+  await pass(60 * MINUTE, { asleep: true });
+  frame();
+  await pass(0);
+  assert.equal(service.requests.length, 2, 'the request under way is enough');
+  records.length = 0;
+  live.stop();
+  for (const { respond } of service.requests.slice(1)) respond();
+  await settle();
+  assert.deepEqual([records.length, timers.size, frames.size], [0, 0, 0]);
+});
+
+test('a request without an answer ends after 30 seconds and counts as a failure', async () => {
+  const { live, service, pass, records, timers } = setUp();
+  service.slow = true;
+  live.start();
+  await pass(30_000 - 1);
+  assert.equal(service.requests[0].signal.aborted, false);
+  await pass(1);
+  assert.equal(service.requests[0].signal.aborted, true);
+  service.slow = false;
+  await pass(MINUTE - 1);
+  assert.equal(service.requests.length, 1);
+  await pass(1);
+  assert.equal(service.requests.length, 2);
+  assert.equal(records.length, 1);
+  assert.equal(timers.size, 1, 'only the next request is planned');
 });
 
 test('a new start shows positions that are still fresh without asking again', async () => {
