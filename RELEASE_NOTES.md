@@ -2,6 +2,8 @@
 
 ## Version 1.0.12 (Wed, Dec 16 07:21)
 
+* Country borders and land shapes also show when you load Globi from npm or unpkg
+* The npm package is much smaller, as it no longer contains the planet pictures; host them yourself under `/assets/textures/`
 * Studio: map view, theme and planet now stay as you chose them when you keep editing, and you can undo the switch
 * Studio: hiding an item with the eye icon now really hides it, on the globe and in map view, and it stays hidden after saving
 * Community: liking a globe works again, and like and remix counts are correct
