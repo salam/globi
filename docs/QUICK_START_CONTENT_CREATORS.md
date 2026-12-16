@@ -56,6 +56,8 @@ You can switch language using the locale selector.
 
 ## 2e) Optional sun-position lighting
 - Turn on `Use sun position for sphere lighting` to light the globe from the real-time sun direction.
+- The side of the Earth where it is night is dark and shows the lights of the cities. Labels and markers stay visible there. Maps with their own picture of the Earth (`textureUri`) have no night side.
+- To show a certain moment instead of now, add `"lightingTimestamp": "2026-12-21T12:00:00Z"` to `planet` in the JSON of your map (in UTC, world time).
 - Turn it off to use the fixed studio light.
 - This setting is saved in scene data as `planet.lightingMode`.
 

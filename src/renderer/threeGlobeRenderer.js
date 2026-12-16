@@ -23,7 +23,7 @@ import {
 } from 'three';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 
-import { createEarthMesh, createBodyMesh, createAtmosphereMesh } from './earthBuilder.js';
+import { createEarthMesh, createBodyMesh, createAtmosphereMesh, setNightSide } from './earthBuilder.js';
 import { createRingMesh } from './ringBuilder.js';
 import { resolveTexturePaths, shouldUpgradeTexture } from './textureLoader.js';
 import { getSunDirectionForBody } from '../math/orbital.js';
@@ -1228,9 +1228,17 @@ export class ThreeGlobeRenderer {
       this.#loadRingTexture(paths.ring);
     }
 
+    this.#updateNightSide();
+
     // BUG16: check if zoom warrants hi-res textures right now
     this.#hiResLoaded = false;
     this.#maybeUpgradeTextures();
+  }
+
+  // Only sunlight makes a night side, and only where there is a picture for it
+  #updateNightSide() {
+    if (!this.#bodyMesh) return;
+    setNightSide(this.#bodyMesh, this.#lightingMode === 'sun' && Boolean(this.#lastTexturePaths?.night));
   }
 
   /** BUG16: Load hi-res textures when zoom exceeds threshold. */
@@ -1342,6 +1350,8 @@ export class ThreeGlobeRenderer {
       const dir = getSunDirectionForBody(planet, planet.lightingTimestamp);
       this.#sunDirection.set(dir.x, dir.y, dir.z);
     }
+
+    this.#updateNightSide();
 
     // Set sunLocked uniform (true = object-space NdotL, false = view-space)
     if (this.#bodyMesh?.material?.uniforms?.sunLocked) {
