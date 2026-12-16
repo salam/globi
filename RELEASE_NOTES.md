@@ -6,6 +6,8 @@
 * The npm package is much smaller, as it no longer contains the planet pictures; host them yourself under `/assets/textures/`
 * Studio: map view, theme and planet now stay as you chose them when you keep editing, and you can undo the switch
 * Studio: hiding an item with the eye icon now really hides it, on the globe and in map view, and it stays hidden after saving
+* Studio: the globe no longer stops updating after you pick a marker type or type a value it can't show. You now see a message, and your map stays as it was
+* Studio: opening a file with mistakes now tells you what is wrong with it
 * Community: liking a globe works again, and like and remix counts are correct
 * Community: globes can only be published under your own name, and nobody can fake their view or like counts
 * Community: globes with likes can now be deleted permanently

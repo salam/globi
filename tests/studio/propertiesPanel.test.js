@@ -175,6 +175,8 @@ describe('PropertiesPanel', () => {
     const vtSelect = el.querySelector('select[data-field="visualType"]');
     assert.ok(vtSelect, 'visualType should be a select');
     assert.equal(vtSelect.value, 'dot');
+    // BUG54: the list offered types the scene format refuses
+    assert.deepEqual([...vtSelect.options].map((option) => option.value), ['dot', 'image', 'model', 'text']);
   });
 
   it('renders calloutMode as a select dropdown', () => {

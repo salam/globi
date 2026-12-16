@@ -99,8 +99,8 @@ export class DataSourceEditor {
           s.shortName = s.name.slice(0, 4).toUpperCase();
         }
       }
-      this._onChange(valid);
-      close();
+      // Keep the dialog open when the change is refused, so nothing typed is lost
+      if (this._onChange(valid) !== false) close();
     });
   }
 

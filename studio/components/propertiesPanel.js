@@ -1,3 +1,5 @@
+import { VISUAL_TYPES } from '../../src/scene/schema.js';
+
 /**
  * PropertiesPanel — shows editable properties for selected entities or scene settings.
  */
@@ -228,7 +230,7 @@ export class PropertiesPanel {
     this._container.appendChild(this._makeSection('Appearance'));
     if (item.visualType !== undefined) {
       this._container.appendChild(this._makeSelect('Visual Type', 'visualType',
-        ['dot', 'pin', 'pulse', 'ring', 'label', 'sprite'],
+        VISUAL_TYPES,
         item.visualType, entityType, item.id, onChange));
     }
     if (item.calloutMode !== undefined) {

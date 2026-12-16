@@ -7,6 +7,8 @@ const ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
 
 export const VALID_PROJECTIONS = ['globe', 'azimuthalEquidistant', 'orthographic', 'equirectangular'];
 
+export const VISUAL_TYPES = ['dot', 'image', 'model', 'text'];
+
 export const SCENE_SCHEMA_VERSION = 1;
 
 export function createEmptyScene(locale = 'en') {
@@ -476,8 +478,8 @@ export function validateScene(sceneInput) {
     validateLocalizedText(marker.name, `${pointer}.name`, errors);
     validateLocalizedText(marker.description, `${pointer}.description`, errors);
     validatePoint(marker, pointer, errors);
-    if (!['dot', 'image', 'model', 'text'].includes(marker.visualType)) {
-      errors.push(`${pointer}.visualType must be one of dot|image|model|text`);
+    if (!VISUAL_TYPES.includes(marker.visualType)) {
+      errors.push(`${pointer}.visualType must be one of ${VISUAL_TYPES.join('|')}`);
     }
     const rawCalloutMode = rawMarkers[index]?.calloutMode;
     if (rawCalloutMode !== undefined && !['always', 'hover', 'click', 'none'].includes(rawCalloutMode)) {
