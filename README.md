@@ -260,7 +260,7 @@ Example scenes use these public data sources:
 
 | Source | License | Used In |
 |--------|---------|---------|
-| [REST Countries](https://restcountries.com/) | Open Source | World Capitals |
+| [Wikidata](https://www.wikidata.org/) | CC0 | World Capitals |
 | [Natural Earth](https://www.naturalearthdata.com/) | Public Domain | Continents, borders |
 | [Where the ISS at?](https://wheretheiss.at/) | Free API | ISS tracking |
 | [NASA/USGS](https://astrogeology.usgs.gov/) | Public Domain | Celestial textures |

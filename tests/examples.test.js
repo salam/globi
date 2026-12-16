@@ -144,49 +144,13 @@ test('listExampleDefinitions exposes loadable examples', () => {
 });
 
 test('loadAllCapitalsExample maps capitals to marker entities with membership filters', async () => {
-  const fetchImpl = createFetchStub(withLandRoute({
-    'https://restcountries.com/v3.1/all?fields=name,capital,capitalInfo,cca3,region,subregion,latlng,unMember': [
-      {
-        name: { common: 'Switzerland' },
-        capital: ['Bern'],
-        capitalInfo: { latlng: [46.948, 7.4474] },
-        cca3: 'CHE',
-        unMember: true,
-      },
-      {
-        name: { common: 'Testland' },
-        capital: ['Testville'],
-        capitalInfo: { latlng: [10.0, 20.0] },
-        cca3: 'TST',
-        unMember: false,
-      },
-      {
-        name: { common: 'NoCapitalLand' },
-        cca3: 'NCL',
-      },
-      {
-        name: { common: 'Germany' },
-        capital: ['Berlin'],
-        capitalInfo: { latlng: [52.52, 13.405] },
-        cca3: 'DEU',
-        unMember: true,
-      },
-      {
-        name: { common: 'Iceland' },
-        capital: ['Reykjavik'],
-        capitalInfo: { latlng: [64.15, -21.95] },
-        cca3: 'ISL',
-        unMember: false,
-      },
-    ],
-  }));
+  const fetchImpl = createFetchStub(withLandRoute({}));
 
   const scene = await loadAllCapitalsExample({ fetchImpl, locale: 'en' });
 
   assert.equal(scene.planet.id, 'earth');
   assert.equal(scene.planet.lightingMode, 'sun');
   assert.equal(scene.planet.textureUri.includes('land_ocean_ice'), true);
-  assert.equal(scene.markers.length, 4);
   assert.equal(scene.regions.length, 0);
 
   // Bern: UN member, not NATO
@@ -202,14 +166,10 @@ test('loadAllCapitalsExample maps capitals to marker entities with membership fi
   assert.ok(berlin.description.en.includes('UN member'));
   assert.ok(berlin.description.en.includes('NATO member'));
 
-  // Reykjavik: NATO only (Iceland is NATO but not UN in our stub)
-  const reykjavik = scene.markers.find((m) => m.id === 'cap-isl');
-  assert.equal(reykjavik.category, 'capital-nato');
-  assert.ok(reykjavik.description.en.includes('NATO member'));
-
-  // Testville: neither UN nor NATO
-  const tst = scene.markers.find((m) => m.id === 'cap-tst');
-  assert.equal(tst.category, 'capital');
+  // Pristina: neither UN nor NATO
+  const pristina = scene.markers.find((m) => m.id === 'cap-unk');
+  assert.equal(pristina.category, 'capital');
+  assert.ok(!pristina.description.en.includes('member'));
 
   // Scene includes membership filter with UN + NATO options
   assert.equal(scene.filters.length, 1);
@@ -583,20 +543,15 @@ test('listExampleDefinitions includes Unload All as first entry', () => {
 });
 
 test('loadAllCapitalsExample includes dataSources and sourceId on entities', async () => {
-  const fetchImpl = createFetchStub(withLandRoute({
-    'https://restcountries.com/v3.1/all?fields=name,capital,capitalInfo,cca3,region,subregion,latlng,unMember': [
-      { name: { common: 'Test' }, capital: ['Testville'], capitalInfo: { latlng: [10, 20] }, cca3: 'TST', unMember: false },
-    ],
-  }));
+  const fetchImpl = createFetchStub(withLandRoute({}));
   const scene = await loadAllCapitalsExample({ fetchImpl });
 
   assert.ok(Array.isArray(scene.dataSources));
   assert.ok(scene.dataSources.length >= 2);
-  assert.ok(scene.dataSources.some((ds) => ds.id === 'rest-countries'));
+  assert.ok(scene.dataSources.some((ds) => ds.id === 'wikidata-capitals'));
   assert.ok(scene.dataSources.some((ds) => ds.id === 'natural-earth'));
 
-  const marker = scene.markers.find((m) => m.id === 'cap-tst');
-  assert.equal(marker.sourceId, 'rest-countries');
+  assert.ok(scene.markers.every((m) => m.sourceId === 'wikidata-capitals'));
 });
 
 test('loadContinentsAndSeasExample includes dataSources with natural-earth', async () => {
@@ -658,7 +613,6 @@ test('loadUkraineConflictOpenSourceExample includes dataSources', async () => {
 
 test('loadExampleScene routes ids to matching loaders', async () => {
   const fetchImpl = createFetchStub(withLandRoute({
-    'https://restcountries.com/v3.1/all?fields=name,capital,capitalInfo,cca3,region,subregion,latlng,unMember': [],
     'https://api.wheretheiss.at/v1/satellites/25544': {
       latitude: 10,
       longitude: 20,
@@ -927,17 +881,13 @@ test('loadTitanLakesExample returns markers for Titan methane lakes and seas', a
 // ── Wireframe Earth ──────────────────────────────────────────────────────────
 
 test('loadWireframeEarthExample returns capitals scene with wireframe-shaded theme', async () => {
-  const fetchImpl = createFetchStub(withLandRoute({
-    'https://restcountries.com/v3.1/all?fields=name,capital,capitalInfo,cca3,region,subregion,latlng,unMember': [
-      { name: { common: 'Test' }, capital: ['Testville'], capitalInfo: { latlng: [10, 20] }, cca3: 'TST', unMember: false },
-    ],
-  }));
+  const fetchImpl = createFetchStub(withLandRoute({}));
   const scene = await loadWireframeEarthExample({ fetchImpl });
 
   assert.equal(scene.theme, 'wireframe-shaded');
   assert.equal(scene.planet.id, 'earth');
   assert.ok(scene.markers.length >= 1);
-  assert.ok(scene.dataSources.some((ds) => ds.id === 'rest-countries'));
+  assert.ok(scene.dataSources.some((ds) => ds.id === 'wikidata-capitals'));
 });
 
 // ── Grayscale Earth ──────────────────────────────────────────────────────────
@@ -1005,9 +955,7 @@ test('planetary examples have all marker longitudes within [-180, 180]', async (
 });
 
 test('loadExampleScene routes Wireframe Earth', async () => {
-  const fetchImpl = createFetchStub(withLandRoute({
-    'https://restcountries.com/v3.1/all?fields=name,capital,capitalInfo,cca3,region,subregion,latlng,unMember': [],
-  }));
+  const fetchImpl = createFetchStub(withLandRoute({}));
   const scene = await loadExampleScene(EXAMPLE_IDS.WIREFRAME_EARTH, { fetchImpl });
   assert.equal(scene.theme, 'wireframe-shaded');
 });
@@ -1171,9 +1119,7 @@ test('loadExampleScene routes Indiana Jones itinerary', async () => {
 
 // BUG14: landmass loading disabled — verify no fetch is made
 test('BUG14: loadLandmassRegions does not fetch when disabled', async () => {
-  const fetchImpl = createFetchStub(withLandRoute({
-    'https://restcountries.com/v3.1/all?fields=name,capital,capitalInfo,cca3,region,subregion,latlng,unMember': [],
-  }));
+  const fetchImpl = createFetchStub(withLandRoute({}));
 
   let landCallCount = 0;
   const trackingFetch = async (url) => {
