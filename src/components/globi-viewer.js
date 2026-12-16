@@ -1749,7 +1749,12 @@ export class GlobiViewerElement extends HTMLElement {
 
     this.#grab();
     this.#drag.undecided = event.pointerType === 'touch' && !isPinch && !this.#drag.active && canPageScroll(this);
-    if (!this.#drag.undecided) this.#startDrag();
+    if (this.#drag.undecided) {
+      // A camera flight goes on, so a tap has to remember what it was aimed at
+      this.#drag.target = this.#controller.hitTest(event.clientX, event.clientY);
+    } else {
+      this.#startDrag();
+    }
     this.#stage.setPointerCapture?.(event.pointerId);
   }
 
@@ -1772,6 +1777,8 @@ export class GlobiViewerElement extends HTMLElement {
    * the globe (touch-action: pan-y). Two fingers always belong to the globe.
    */
   #onTouch(event) {
+    // The browser doesn't scroll while another finger rests beside the globe
+    if (event.touches.length > 1 && this.#drag.undecided) this.#startDrag();
     // Not the first touchstart: without it, labels would get no click
     if (event.touches.length > 1 || (event.type === 'touchmove' && !this.#drag.undecided)) event.preventDefault();
   }
@@ -1895,6 +1902,7 @@ export class GlobiViewerElement extends HTMLElement {
       this.#grab();
       return;
     }
+    const { undecided, target } = this.#drag;
     if (this.#drag.active) {
       this.#drag.active = false;
       this.#controller.endDrag();
@@ -1908,7 +1916,7 @@ export class GlobiViewerElement extends HTMLElement {
     const isClick = event.type !== 'pointercancel' && this.#drag.travel < 6;
     if (isClick) {
       this.#stopFocusAnimation();
-      const hit = this.inspectAt(event.clientX, event.clientY);
+      const hit = undecided ? this.#inspect(target) : this.inspectAt(event.clientX, event.clientY);
       if (hit || this.#inspectMode) return;
     }
     if (isClick && this.#attributionManager.isPanelOpen()) {
@@ -2230,7 +2238,10 @@ export class GlobiViewerElement extends HTMLElement {
   }
 
   inspectAt(clientX, clientY) {
-    const hit = this.#controller?.hitTest(clientX, clientY) ?? null;
+    return this.#inspect(this.#controller?.hitTest(clientX, clientY) ?? null);
+  }
+
+  #inspect(hit) {
     dispatchCustomEvent(this, 'inspectSelect', hit);
     if (hit?.kind === 'marker') {
       dispatchCustomEvent(this, 'markerClick', hit.entity);

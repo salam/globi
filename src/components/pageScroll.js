@@ -1,7 +1,7 @@
 /**
  * Whether a swipe up or down on the element could scroll the page, or a box
  * around the element. In an iframe the outer page can't be seen, so it counts
- * as one that scrolls, unless touch-action: none rules it out (Studio).
+ * as one that scrolls.
  */
 export function canPageScroll(element) {
   const { body, documentElement, fullscreenElement } = document;
@@ -12,11 +12,12 @@ export function canPageScroll(element) {
   const pageStyle = overflowOf(documentElement) === 'visible' ? body : documentElement;
 
   for (let node = element; node; node = node.assignedSlot ?? node.parentElement ?? node.getRootNode().host) {
-    if (node === pageStyle || node === documentElement) break;
-    if (getComputedStyle(node).touchAction === 'none') return false;
+    const { touchAction } = getComputedStyle(node);
+    if (touchAction && !/auto|manipulation|pan-(y|up|down)/.test(touchAction)) return false;
+    if (node === pageStyle || node === documentElement) continue;
     if (overflows(node) && /auto|scroll/.test(overflowOf(node))) return true;
     if (node === fullscreenElement) return false;
   }
-  if (window.parent !== window) return true;
+  if (window.parent !== window && !fullscreenElement) return true;
   return !/hidden|clip/.test(overflowOf(pageStyle)) && overflows(document.scrollingElement ?? documentElement);
 }

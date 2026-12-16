@@ -664,6 +664,60 @@ describe('a globe inside a page that scrolls', () => {
     }
   });
 
+  it('takes one finger when the page itself rules out scrolling by touch', () => {
+    const { getComputedStyle: original } = globalThis;
+    try {
+      for (const node of [root, document.body, viewer]) {
+        for (const [touchAction, kept] of [['none', true], ['pan-x', true], ['pan-y', false], ['manipulation', false]]) {
+          globalThis.getComputedStyle = (other) => (other === node ? { overflowY: 'visible', touchAction } : original(other));
+          assert.equal(keepsFinger(), kept, `${node.localName} ${touchAction}`);
+        }
+      }
+    } finally {
+      globalThis.getComputedStyle = original;
+    }
+  });
+
+  it('counts an iframe as a page that scrolls, but not in full screen', () => {
+    size(page, 600, 600);
+    const parent = Object.getOwnPropertyDescriptor(window, 'parent');
+    Object.defineProperty(window, 'parent', { value: {}, configurable: true });
+    try {
+      assert.equal(keepsFinger(), false);
+      Object.defineProperty(document, 'fullscreenElement', { value: root, configurable: true });
+      assert.equal(keepsFinger(), true);
+    } finally {
+      Object.defineProperty(window, 'parent', parent);
+    }
+  });
+
+  it('turns the globe in every direction while another finger rests beside it', () => {
+    const place = under(400, 300);
+    touch('down', 2, 400, 300);
+    assert.equal(taken('touchstart', 2), true);
+    touch('move', 2, 402, 250);
+    assertUnder(402, 250, place);
+    assert.equal(taken('touchmove', 2), true);
+    touch('up', 2, 402, 250);
+    assertBalanced();
+  });
+
+  it('taps what was under the finger when it landed, also during a flight', () => {
+    const { hitTest } = ThreeGlobeRenderer.prototype;
+    const marker = { kind: 'marker', id: 'a', entity: { id: 'a' } };
+    const clicked = [];
+    viewer.addEventListener('markerClick', (event) => clicked.push(event.detail.id));
+    try {
+      ThreeGlobeRenderer.prototype.hitTest = () => marker;
+      touch('down', 1, 400, 300);
+      ThreeGlobeRenderer.prototype.hitTest = () => null; // the marker has moved on
+      touch('up', 1, 400, 300);
+      assert.deepEqual(clicked, ['a']);
+    } finally {
+      ThreeGlobeRenderer.prototype.hitTest = hitTest;
+    }
+  });
+
   it('notices a scrolling box around the globe', () => {
     size(page, 600, 600);
     const box = document.createElement('div');
