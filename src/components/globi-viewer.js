@@ -884,6 +884,7 @@ export class GlobiViewerElement extends HTMLElement {
       this.#renderTimeFilter(scene);
       this.#usedFilters.delete('category');
       this.#usedFilters.delete('dates');
+      if (this.#controller.getProjection() !== 'globe') this.#reapplyFilters(); // drops those of the map before
       this.#syncCelestialSelection(scene.planet?.id);
       this.#updateProjectionButton();
       this.#updateNavigationHud();
@@ -1486,10 +1487,19 @@ export class GlobiViewerElement extends HTMLElement {
     this.#attributionManager.update(scene, projectFn, canvasRect);
   }
 
+  #searchMarkers(scene, q) {
+    const locale = scene?.locale ?? 'en';
+    return shownEntities(scene?.markers).filter((m) => {
+      const name = (m.name?.[locale] ?? m.name?.en ?? '').toLowerCase();
+      const desc = (m.description?.[locale] ?? m.description?.en ?? '').toLowerCase();
+      const id = (m.id ?? '').toLowerCase();
+      return name.includes(q) || desc.includes(q) || id.includes(q);
+    });
+  }
+
   #onSearch(query) {
     if (!this.#controller) return;
     const scene = this.#currentScene ?? this.#controller.getScene();
-    const markers = shownEntities(scene?.markers);
     const q = (query ?? '').trim().toLowerCase();
     this.#noteFilter('search');
 
@@ -1502,14 +1512,7 @@ export class GlobiViewerElement extends HTMLElement {
       return;
     }
 
-    const matches = markers.filter((m) => {
-      const locale = scene.locale ?? 'en';
-      const name = (m.name?.[locale] ?? m.name?.en ?? '').toLowerCase();
-      const desc = (m.description?.[locale] ?? m.description?.en ?? '').toLowerCase();
-      const id = (m.id ?? '').toLowerCase();
-      return name.includes(q) || desc.includes(q) || id.includes(q);
-    });
-
+    const matches = this.#searchMarkers(scene, q);
     const matchIds = matches.map((m) => m.id);
     this.#activeSearchIds = matchIds;
     this.#controller.filterCallouts(matchIds);
@@ -2202,11 +2205,17 @@ export class GlobiViewerElement extends HTMLElement {
   // the order in which they were used, as the last one wins. Without scrolling, as the
   // reader did nothing just now.
   #reapplyFilters() {
+    // The globe starts without filters when it is drawn; the flat map keeps the last ones
+    if (this.#controller.getProjection() !== 'globe') {
+      for (const filter of ['filterMarkers', 'filterCallouts', 'filterArcs', 'filterPaths']) this.#controller[filter](null);
+    }
     const options = { scroll: false };
     for (const name of this.#usedFilters) {
       if (name === 'category') this.#applyMarkerFilter(this.#markerFilterSelect.value, options);
       if (name === 'dates') this.#applyTimeFilter(options);
       if (name === 'search') {
+        const query = this.#searchInput.value.trim().toLowerCase();
+        this.#activeSearchIds = query ? this.#searchMarkers(this.#currentScene, query).map(({ id }) => id) : null;
         this.#controller.filterCallouts(this.#activeSearchIds);
         this.#updateLegendFilter(this.#activeSearchIds, options);
       }
@@ -2258,6 +2267,8 @@ export class GlobiViewerElement extends HTMLElement {
 
   setProjection(projection) {
     this.#controller.setProjection(projection);
+    // The map that takes over doesn't know the reader's choices yet (BUG103)
+    this.#reapplyFilters();
     this.#updateProjectionButton();
     dispatchCustomEvent(this, 'projectionChange', projection);
   }

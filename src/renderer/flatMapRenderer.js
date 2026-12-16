@@ -244,6 +244,7 @@ export class FlatMapRenderer {
   }
 
   filterMarkers(matchingIds) {
+    if (matchingIds == null && !this.#markerFilter) return;
     this.#markerFilter = this.#toFilterPredicate(matchingIds);
     this.#dirty = true;
     this.#render();
@@ -256,18 +257,21 @@ export class FlatMapRenderer {
   }
 
   filterCallouts(matchingIds) {
+    if (matchingIds == null && !this.#calloutFilter) return;
     this.#calloutFilter = this.#toFilterPredicate(matchingIds);
     this.#dirty = true;
     this.#render();
   }
 
   filterArcs(matchingIds) {
+    if (matchingIds == null && !this.#arcFilter) return;
     this.#arcFilter = this.#toFilterPredicate(matchingIds);
     this.#dirty = true;
     this.#render();
   }
 
   filterPaths(matchingIds) {
+    if (matchingIds == null && !this.#pathFilter) return;
     this.#pathFilter = this.#toFilterPredicate(matchingIds);
     this.#dirty = true;
     this.#render();
