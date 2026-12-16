@@ -318,6 +318,8 @@ export async function boot() {
     }
   }
 
+  let beforeDrag = null; // what to go back to when a drag is cancelled
+
   const selectTool = new SelectTool({
     controller: controllerProxy,
     onSelect: (entity) => {
@@ -349,6 +351,16 @@ export async function boot() {
       arc.maxAltitude = parseFloat(newAlt.toFixed(3));
       pushScene(scene);
       showArcHandle(id);
+    },
+    onDragStart: () => { beforeDrag = { history: undoRedo.mark(), isDirty }; },
+    onDragCancel: () => {
+      if (!undoRedo.reset(beforeDrag.history)) return;
+      scene = undoRedo.current;
+      setDirty(beforeDrag.isDirty);
+      if (viewer.setScene) viewer.setScene(scene);
+      updateUI();
+      const [selectedId] = editorStore.getState().selectedIds;
+      if (scene.arcs?.some((arc) => arc.id === selectedId)) showArcHandle(selectedId);
     },
   });
 
@@ -482,11 +494,27 @@ export async function boot() {
   let _ptrDown = null;   // { x, y } at pointerdown
   let _ptrId = null;     // active pointerId
   let _ptrTravel = 0;    // accumulated movement
-  let _ptrCaptured = false;
+  let _ptrCaptured = false; // a tool holds the gesture, whichever of its fingers lift
   let _lastTapTime = 0;
+  const _pointers = new Set(); // ids of the pointers that are down
+  let _isPinch = false;  // from the second finger down to the last one up
 
   // Capture phase: fires before the viewer's shadow DOM handler
   viewportEl.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || e.isPrimary) _pointers.clear();
+    _pointers.add(e.pointerId);
+    if (_pointers.size > 1) {
+      // A pinch belongs to the viewer, unless a tool already holds the first finger
+      if (!_isPinch) routeEvent('handleCancel', e);
+      _isPinch = true;
+      if (_ptrCaptured) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+      return;
+    }
+    _isPinch = false;
+
     _ptrDown = { x: e.clientX, y: e.clientY };
     _ptrId = e.pointerId;
     _ptrTravel = 0;
@@ -516,6 +544,7 @@ export async function boot() {
   }, true);
 
   viewportEl.addEventListener('pointermove', (e) => {
+    if (_isPinch) return;
     // Track drag distance when pointer is pressed
     if (_ptrId === e.pointerId && _ptrDown) {
       _ptrTravel += Math.abs(e.clientX - _ptrDown.x) + Math.abs(e.clientY - _ptrDown.y);
@@ -526,28 +555,37 @@ export async function boot() {
     routeEvent('handleMouseMove', e);
   });
 
-  viewportEl.addEventListener('pointerup', (e) => {
+  function onPointerEnd(e) {
+    const wasPinch = _isPinch;
+    _pointers.delete(e.pointerId);
+    if (_pointers.size === 0) _isPinch = false;
     if (_ptrId !== e.pointerId) return;
-    routeEvent('handleMouseUp', e);
 
-    // Synthesize click/dblclick (suppressed by viewer's preventDefault)
-    if (_ptrTravel < 6) {
-      const now = Date.now();
-      if (now - _lastTapTime < 400) {
-        routeEvent('handleDoubleClick', e);
-      } else {
-        routeEvent('handleClick', e);
+    if (e.type === 'pointercancel') {
+      routeEvent('handleCancel', e);
+    } else if (!wasPinch) {
+      routeEvent('handleMouseUp', e);
+
+      // Synthesize click/dblclick (suppressed by viewer's preventDefault)
+      if (_ptrTravel < 6) {
+        const now = Date.now();
+        if (now - _lastTapTime < 400) {
+          routeEvent('handleDoubleClick', e);
+        } else {
+          routeEvent('handleClick', e);
+        }
+        _lastTapTime = now;
       }
-      _lastTapTime = now;
     }
 
-    if (_ptrCaptured && viewportEl.hasPointerCapture(e.pointerId)) {
+    if (viewportEl.hasPointerCapture?.(e.pointerId)) {
       viewportEl.releasePointerCapture(e.pointerId);
     }
     _ptrDown = null;
     _ptrId = null;
-    _ptrCaptured = false;
-  });
+  }
+  viewportEl.addEventListener('pointerup', onPointerEnd);
+  viewportEl.addEventListener('pointercancel', onPointerEnd);
 
   // --- Live camera display updates ---
   viewer.addEventListener('cameraChange', (e) => {

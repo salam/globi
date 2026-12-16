@@ -2,8 +2,11 @@ import { GlobeController } from '../controller/globeController.js';
 import { getCelestialPreset, listCelestialPresets, resolvePlanetConfig } from '../scene/celestial.js';
 import { shownEntities } from '../scene/visibility.js';
 import { mergeViewerUiConfig, resolveViewerUiConfig, VIEWER_CONTROL_STYLE_ICON } from '../scene/viewerUi.js';
-import { interpolateCameraState, interpolateZoomArc } from './cameraTween.js';
+import { interpolateCameraState, interpolateZoomArc, shortestLongitudeDelta } from './cameraTween.js';
+import { canPageScroll } from './pageScroll.js';
+import { pinchFrame, wheelPinchFactor } from './pinchZoom.js';
 
+import { greatCircleDistanceDegrees } from '../math/geo.js';
 import { getLegendSymbol } from './legendSymbol.js';
 import { groupMarkersByFilter } from './legendGrouping.js';
 import { computeNorthArrowState, computeScaleBar, chooseScaleKilometers } from './navigationHud.js';
@@ -80,6 +83,7 @@ const TEMPLATE = `
     .stage {
       position: absolute;
       inset: 0;
+      touch-action: pan-y; /* and see #onTouch */
     }
 
     .controls {
@@ -720,14 +724,19 @@ export class GlobiViewerElement extends HTMLElement {
   #sceneLoadedFired = false;
   #inspectMode = false;
   #legendVisible = false;
+  // Pointers holding the globe, by id: one mouse or pen, or any number of fingers
+  #pointers = new Map();
+  // One drag lasts from the first pointer down to the last one up
   #drag = {
     active: false,
-    pointerId: null,
+    undecided: false, // a finger that may be about to scroll the page
     x: 0,
     y: 0,
+    distance: 0,
     ts: 0,
     travel: 0,
   };
+  #gestureStartZoom = null; // set while Safari reports a trackpad pinch
   #searchInput;
   #searchDebounce = 0;
   #legendItems = new Map();
@@ -830,6 +839,12 @@ export class GlobiViewerElement extends HTMLElement {
     this.#stage.addEventListener('pointerup', (event) => this.#onPointerUp(event));
     this.#stage.addEventListener('pointercancel', (event) => this.#onPointerUp(event));
     this.#stage.addEventListener('wheel', (event) => this.#onWheel(event), { passive: false });
+    for (const type of ['touchstart', 'touchmove']) {
+      this.#stage.addEventListener(type, (event) => this.#onTouch(event), { passive: false });
+    }
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+      this.#stage.addEventListener(type, (event) => this.#onSafariGesture(event), { passive: false });
+    }
     this.#stage.addEventListener('mousemove', (event) => this.#onHoverMove(event));
     this.#stage.addEventListener('mouseleave', () => {
       if (this.#coordHud) this.#coordHud.classList.remove('visible');
@@ -979,6 +994,11 @@ export class GlobiViewerElement extends HTMLElement {
     window.removeEventListener('hashchange', this.#onHashChange);
     this._resizeObserver?.disconnect();
     this.#stopFocusAnimation();
+    // The browser won't report the end of touches that were going on
+    this.#pointers.clear();
+    this.#drag.active = false;
+    this.#drag.undecided = false;
+    this.#gestureStartZoom = null;
     this.#attributionManager.dispose();
 
     // Cleanup accessibility modules
@@ -1717,44 +1737,95 @@ export class GlobiViewerElement extends HTMLElement {
 
   #onPointerDown(event) {
     event.preventDefault();
+    // Only further fingers join the pointers already down
+    if (event.pointerType !== 'touch' || event.isPrimary) {
+      this.#pointers.clear();
+      this.#gestureStartZoom = null; // in case Safari never reported its end
+    }
+    this.#pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const isPinch = this.#pointers.size > 1;
+    // A pinch is never a click, however little the fingers move
+    this.#drag.travel = isPinch ? Infinity : 0;
+
+    this.#grab();
+    this.#drag.undecided = event.pointerType === 'touch' && !isPinch && !this.#drag.active && canPageScroll(this);
+    if (!this.#drag.undecided) this.#startDrag();
+    this.#stage.setPointerCapture?.(event.pointerId);
+  }
+
+  /** From here on the pointers move the globe. */
+  #startDrag() {
     this.#stopFocusAnimation();
-    if (typeof this.#controller.startDrag === 'function') {
+    this.#drag.undecided = false;
+    if (!this.#drag.active) {
+      this.#drag.active = true;
       this.#controller.startDrag();
     }
     this.#controller.pauseIdleRotation();
-
-    this.#drag.active = true;
-    this.#drag.pointerId = event.pointerId;
-    this.#drag.x = event.clientX;
-    this.#drag.y = event.clientY;
-    this.#drag.ts = performance.now();
-    this.#drag.travel = 0;
-
-    // Surface grab: find the geographic point under the cursor
-    const grabLatLon = this.#controller.screenToLatLon(event.clientX, event.clientY);
-    this.#drag.grabLatLon = grabLatLon; // null if off-disk
-    this.#drag.wasOffDisk = !grabLatLon;
-
-    // Store zoom for off-disk fallback scaling
-    const camState = this.#controller.getCameraState();
-    this.#drag.zoom = camState.zoom;
-
-    this.#stage.setPointerCapture?.(event.pointerId);
+    this.#grab();
     this.#stage.style.cursor = 'grabbing';
   }
 
+  /**
+   * Keep the browser from scrolling the page. One finger up or down is left to
+   * a page that can scroll, so readers get past the globe; sideways it turns
+   * the globe (touch-action: pan-y). Two fingers always belong to the globe.
+   */
+  #onTouch(event) {
+    // Not the first touchstart: without it, labels would get no click
+    if (event.touches.length > 1 || (event.type === 'touchmove' && !this.#drag.undecided)) event.preventDefault();
+  }
+
+  /** Take hold of the globe where the pointer, or the middle of two fingers, is now. */
+  #grab() {
+    const frame = pinchFrame([...this.#pointers.values()]);
+    // Surface grab: find the geographic point under the cursor
+    const grabLatLon = this.#controller.screenToLatLon(frame.x, frame.y);
+    Object.assign(this.#drag, frame, {
+      ts: performance.now(),
+      grabLatLon, // null if off-disk
+      wasOffDisk: !grabLatLon,
+      // Zoom for off-disk fallback scaling
+      zoom: this.#controller.getCameraState().zoom,
+    });
+  }
+
   #onPointerMove(event) {
-    if (!this.#drag.active || this.#drag.pointerId !== event.pointerId || !this.#controller) {
+    const pointer = this.#pointers.get(event.pointerId);
+    if (!pointer || !this.#controller) return;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+
+    const { x, y, distance } = pinchFrame([...this.#pointers.values()]);
+    if (this.#drag.undecided) {
+      // Up or down, the browser takes the finger to scroll (pointercancel), on a
+      // busy page only after a while. Sideways, it turns the globe.
+      const dx = Math.abs(x - this.#drag.x);
+      const dy = Math.abs(y - this.#drag.y);
+      const moved = Math.hypot(dx, dy);
+      this.#drag.travel = Math.max(this.#drag.travel, moved);
+      if (moved > 10 && dx > dy) this.#startDrag();
       return;
     }
+    const lastDistance = this.#drag.distance;
+    this.#dragTo(x, y);
+    if (distance !== lastDistance) {
+      // Fingers closer than this count as touching, so the ratio stays sensible
+      const minDistance = 10;
+      this.#pinchTo(x, y, this.#drag.zoom * Math.max(distance, minDistance) / Math.max(lastDistance, minDistance));
+      this.#grab();
+    }
+    this.#updateNavigationHud();
+  }
 
-    const dx = event.clientX - this.#drag.x;
-    const dy = event.clientY - this.#drag.y;
+  #dragTo(x, y) {
+    const dx = x - this.#drag.x;
+    const dy = y - this.#drag.y;
     this.#drag.travel += Math.abs(dx) + Math.abs(dy);
 
     if (this.#drag.grabLatLon) {
       // Surface-grab mode: raycast to find current lat/lon under cursor
-      const currentLatLon = this.#controller.screenToLatLon(event.clientX, event.clientY);
+      const currentLatLon = this.#controller.screenToLatLon(x, y);
 
       if (currentLatLon) {
         // On-disk: compute geographic delta so grab point tracks cursor
@@ -1765,7 +1836,7 @@ export class GlobiViewerElement extends HTMLElement {
         // Re-anchor grab point after each panBy to prevent feedback loop.
         // The panBy rotation is an approximation (non-linear projection),
         // so re-anchoring eliminates accumulated error each frame.
-        const reanchored = this.#controller.screenToLatLon(event.clientX, event.clientY);
+        const reanchored = this.#controller.screenToLatLon(x, y);
         if (reanchored) {
           this.#drag.grabLatLon = reanchored;
         }
@@ -1780,10 +1851,9 @@ export class GlobiViewerElement extends HTMLElement {
       this.#panByScreenDelta(dx, dy);
     }
 
-    this.#drag.x = event.clientX;
-    this.#drag.y = event.clientY;
+    this.#drag.x = x;
+    this.#drag.y = y;
     this.#drag.ts = performance.now();
-    this.#updateNavigationHud();
   }
 
   #onHoverMove(event) {
@@ -1807,29 +1877,37 @@ export class GlobiViewerElement extends HTMLElement {
   }
 
   #panByScreenDelta(dx, dy) {
-    const canvas = this.#stage.querySelector('canvas') ?? this.#stage;
-    const rect = canvas.getBoundingClientRect();
+    // BUG112: not a canvas, because the one of the view not in use measures 0x0
+    const rect = this.#stage.getBoundingClientRect();
     const globeScreenRadius = Math.min(rect.width, rect.height) * 0.45 * this.#drag.zoom;
     const coefficient = (180 / Math.PI) / globeScreenRadius;
-    this.#controller.panBy(dx * coefficient, -dy * coefficient);
+    // BUG8e: the view moves against the pointer, so the globe follows the hand
+    this.#controller.panBy(-dx * coefficient, dy * coefficient);
   }
 
   #onPointerUp(event) {
-    if (!this.#drag.active || this.#drag.pointerId !== event.pointerId) {
+    if (!this.#pointers.delete(event.pointerId)) {
       return;
     }
-    this.#drag.active = false;
+    this.#stage.releasePointerCapture?.(event.pointerId);
+    if (this.#pointers.size > 0) {
+      // The fingers still down carry on from where they are
+      this.#grab();
+      return;
+    }
+    if (this.#drag.active) {
+      this.#drag.active = false;
+      this.#controller.endDrag();
+      this.#controller.resumeIdleRotation();
+    }
+    this.#drag.undecided = false;
     this.#drag.grabLatLon = null;
     this.#drag.wasOffDisk = false;
-    this.#stage.releasePointerCapture?.(event.pointerId);
     this.#stage.style.cursor = '';
-    if (typeof this.#controller.endDrag === 'function') {
-      this.#controller.endDrag();
-    }
-    this.#controller.resumeIdleRotation();
 
-    const isClick = this.#drag.travel < 6;
+    const isClick = event.type !== 'pointercancel' && this.#drag.travel < 6;
     if (isClick) {
+      this.#stopFocusAnimation();
       const hit = this.inspectAt(event.clientX, event.clientY);
       if (hit || this.#inspectMode) return;
     }
@@ -1842,24 +1920,89 @@ export class GlobiViewerElement extends HTMLElement {
   #onWheel(event) {
     if (!this.#controller) return;
     event.preventDefault();
+    // Chrome, Edge and Firefox report a trackpad pinch as a wheel with ctrlKey
+    const isPinch = event.ctrlKey;
+    if (isPinch && this.#gestureStartZoom !== null) return;
     this.#stopFocusAnimation();
 
-    const cursorLatLon = this.#controller.screenToLatLon(event.clientX, event.clientY);
-    const oldZoom = this.#controller.getCameraState().zoom;
-    const delta = -event.deltaY * 0.0015;
-    this.#controller.zoomBy(delta);
-    const newZoom = this.#controller.getCameraState().zoom;
+    if (isPinch) {
+      this.#pinchTo(event.clientX, event.clientY, this.#controller.getCameraState().zoom * wheelPinchFactor(event));
+    } else {
+      this.#zoomAt(event.clientX, event.clientY, -event.deltaY * 0.0015);
+    }
+    this.#updateNavigationHud();
+  }
 
-    if (cursorLatLon && oldZoom !== newZoom) {
-      const factor = 1 - oldZoom / newZoom;
-      const state = this.#controller.getCameraState();
+  /** Safari's own events for a trackpad pinch. iOS sends them along with the touches. */
+  #onSafariGesture(event) {
+    event.preventDefault(); // or Safari zooms the page
+    if (!this.#controller) return;
+
+    if (event.type === 'gesturestart') {
+      if (this.#pointers.size > 1) return;
+      this.#stopFocusAnimation();
+      this.#controller.pauseIdleRotation();
+      this.#gestureStartZoom = this.#controller.getCameraState().zoom;
+      return;
+    }
+    if (this.#gestureStartZoom === null) return;
+    if (event.type === 'gestureend') {
+      this.#gestureStartZoom = null;
+      // A finger or mouse button still holding the globe resumes it later
+      if (!this.#drag.active) this.#controller.resumeIdleRotation();
+      return;
+    }
+    if (this.#pointers.size > 1) return;
+    this.#pinchTo(event.clientX, event.clientY, this.#gestureStartZoom * event.scale);
+    this.#updateNavigationHud();
+  }
+
+  /**
+   * Zoom to a level and hold the place under the given point. #zoomAt is only
+   * close, and a pinch adds up many steps, so this moves the camera further, but
+   * only while that brings the place nearer to the point.
+   */
+  #pinchTo(x, y, zoom) {
+    const place = this.#controller.screenToLatLon(x, y);
+    const oldZoom = this.#controller.getCameraState().zoom;
+    this.#zoomAt(x, y, zoom - oldZoom);
+    if (!place) return;
+
+    const miss = (now) => (now ? greatCircleDistanceDegrees(now, place) : Infinity);
+    // Zooming out can push the place to where only a camera at the pole would
+    // hold it. Slow progress is the sign of that, and then #zoomAt has to do.
+    const limit = zoom < oldZoom ? 0.5 : 1;
+    let now = this.#controller.screenToLatLon(x, y);
+    let share = 1;
+    for (let attempt = 0; attempt < 4 && now && miss(now) > 1e-4; attempt++) {
+      const before = this.#controller.getCameraState();
+      this.#controller.panBy(shortestLongitudeDelta(now.lon, place.lon) * share, (place.lat - now.lat) * share);
+      const next = this.#controller.screenToLatLon(x, y);
+      if (miss(next) < miss(now) * limit) {
+        now = next;
+      } else {
+        const after = this.#controller.getCameraState();
+        this.#controller.panBy(before.centerLon - after.centerLon, before.centerLat - after.centerLat);
+        share /= 2;
+      }
+    }
+  }
+
+  /** Zoom by an amount and keep the place under the given point about where it is. */
+  #zoomAt(x, y, delta) {
+    const cursorLatLon = this.#controller.screenToLatLon(x, y);
+    const oldZoom = this.#controller.getCameraState().zoom;
+    this.#controller.zoomBy(delta);
+    const state = this.#controller.getCameraState();
+
+    if (cursorLatLon && oldZoom !== state.zoom) {
+      const factor = 1 - oldZoom / state.zoom;
       this.#controller.panBy(
-        (cursorLatLon.lon - state.centerLon) * factor,
+        // The short way round, also across the date line
+        shortestLongitudeDelta(state.centerLon, cursorLatLon.lon) * factor,
         (cursorLatLon.lat - state.centerLat) * factor
       );
     }
-
-    this.#updateNavigationHud();
   }
 
   toggleFullscreen() {

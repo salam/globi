@@ -1,9 +1,20 @@
 # Release Notes
 
-## Version 1.0.13 (Wed, Dec 16 17:43)
+## Version 1.0.14 (Wed, Dec 16 17:43)
 
 * Reloading the page keeps Studio open, with your changes and the view you had
 * You can link straight to a map in Studio: add `#!studio=` and the id of the globe to the page address, for example `https://globi.world/#!studio=viewer-hormuz`
+
+## Version 1.0.13 (Wed, Dec 16 11:46)
+
+* Pinch with two fingers on your trackpad to zoom the globe smoothly, also in Safari
+* Pinch to zoom now works on phones, tablets and other touchscreens
+* On phones, you can scroll past a globe in a page: one finger up or down scrolls the page, one finger sideways turns the globe, and two fingers move and zoom it
+* In full screen, or when the page has nothing to scroll, one finger turns the globe in every direction
+* Dragging next to the globe now turns it in the direction you drag
+* Map view: dragging next to the map no longer makes the view get stuck
+* Map view: zooming is smoother and uses less memory
+* Zooming near the date line (the Pacific) no longer makes the globe jump
 
 ## Version 1.0.12 (Wed, Dec 16 07:21)
 
