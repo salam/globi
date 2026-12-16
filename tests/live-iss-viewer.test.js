@@ -126,6 +126,41 @@ test('the filter used last stays when the station arrives', async (t) => {
   assert.deepEqual(opacities($), ['', ''], 'a new map starts without filters');
 });
 
+for (const projection of ['globe', 'equirectangular']) {
+  test(`a station without a recorded position shows only when its position is known (${projection})`, async (t) => {
+    const { viewer, pass, $, station, service } = setUp(t);
+    service.down = true;
+    const names = () => [...viewer.shadowRoot.querySelectorAll('.stage div')].map((div) => div.textContent);
+    const legend = () => [...$('.legend').querySelectorAll('.legend-item')].map((row) => row.textContent);
+    viewer.setScene({ ...MAP, projection, markers: [CITY, { id: 'iss-current', name: { en: 'ISS' }, category: 'iss', color: '#123456' }] });
+    viewer.flyTo({ lat: 0, lon: 0 }, { zoom: 1 });
+    await pass(0);
+    assert.equal(names().includes('ISS'), false);
+    assert.deepEqual(legend(), ['Zurich']);
+    assert.equal('visible' in station(), false, 'nobody hid it');
+
+    service.down = false;
+    await pass(MINUTE);
+    viewer.flyTo({ lat: 0, lon: 170 }, { zoom: 1 });
+    await pass(0);
+    assert.equal(names().includes('ISS'), true);
+    assert.deepEqual(legend(), ['Zurich', 'ISS']);
+    assert.equal(station().color, '#123456');
+  });
+}
+
+test('a station that the author hid stays hidden, and the map is not drawn again for it', async (t) => {
+  const { viewer, pass, label } = setUp(t);
+  viewer.setScene({ ...MAP, markers: [CITY, { ...RECORDED, visible: false }], paths: [ORBIT] });
+  viewer.flyTo({ lat: 47, lon: 8 }, { zoom: 1 });
+  await pass(0);
+  const div = label('zrh');
+  assert.ok(div);
+  await pass(MINUTE);
+  assert.equal(label('zrh'), div);
+  assert.equal(label('iss-current'), undefined);
+});
+
 test('the page does not scroll when the station arrives', async (t) => {
   const { viewer, pass, $ } = setUp(t);
   const { scrollIntoView } = window.HTMLElement.prototype;

@@ -60,7 +60,7 @@ function normalizePoint(point = {}) {
 
 // Only hidden items carry the flag, so scenes without any stay unchanged
 function hiddenFlag(entity) {
-  return isShown(entity) ? {} : { visible: false };
+  return entity.visible === false ? { visible: false } : {};
 }
 
 function normalizeMarker(marker = {}) {

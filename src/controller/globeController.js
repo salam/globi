@@ -4,6 +4,7 @@ import { FlatMapRenderer } from '../renderer/flatMapRenderer.js';
 import { ThreeGlobeRenderer } from '../renderer/threeGlobeRenderer.js';
 import { createEmptyScene } from '../scene/schema.js';
 import { SceneStore, withItems } from '../scene/store.js';
+import { isShown } from '../scene/visibility.js';
 import { sanitizeHtml } from '../security/sanitize.js';
 import { Emitter } from '../utils/emitter.js';
 
@@ -153,9 +154,9 @@ export class GlobeController {
     const before = this.#scene;
     const items = this.#store.updateItems(changes);
     this.#scene = withItems(before, items);
-    const isDrawn = (key) => items[key].every(({ id, category }) => (
-      before[key].some((item) => item.id === id && item.category === category)
-    ));
+    const isDrawn = (key) => items[key].every((next) => before[key].some((item) => (
+      item.id === next.id && item.category === next.category && isShown(item) === isShown(next)
+    )));
     const redrawn = !(isDrawn('markers') && isDrawn('paths'));
     if (redrawn) this.#activeRenderer.renderScene(this.#scene);
     else this.#activeRenderer.updateItems?.(this.#scene, items);
