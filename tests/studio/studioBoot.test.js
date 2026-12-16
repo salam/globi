@@ -172,6 +172,38 @@ describe('Studio app inside the overlay', () => {
     assert.deepEqual(confirms, [], 'no prompt after saving');
   });
 
+  // BUG39d, BUG39e: the viewer's own buttons changed only the viewer's scene, so
+  // Studio's copy switched everything back on the next edit
+  for (const [bug, event, detail, read] of [
+    ['BUG39d', 'projectionChange', 'azimuthalEquidistant', (scene) => scene.projection],
+    ['BUG39e', 'themeChange', 'grayscale-flat', (scene) => scene.theme],
+    ['BUG39e', 'planetChange', { id: 'mars' }, (scene) => scene.planet],
+  ]) {
+    it(`keeps a ${event} from the viewer's own controls on the next edit (${bug})`, async () => {
+      const viewer = setupViewer('viewer');
+      viewer.setScene(SCENE);
+      const overlay = await openStudio(viewer);
+      const before = read(viewer.exportScene());
+      const edit = () => {
+        press('a', { ctrlKey: true });
+        press('d', { ctrlKey: true });
+      };
+
+      viewer.dispatchEvent(new dom.window.CustomEvent(event, { detail }));
+      assert.equal(overlay.isDirty, true, 'the change would be saved, so it counts as unsaved');
+      edit();
+      assert.equal(viewer.exportScene().markers.length, 2);
+      assert.deepEqual(read(viewer.exportScene()), detail);
+
+      press('z', { ctrlKey: true });
+      assert.equal(viewer.exportScene().markers.length, 1, 'first undo takes back the edit');
+      assert.deepEqual(read(viewer.exportScene()), detail, 'and leaves the view alone');
+      press('z', { ctrlKey: true });
+      assert.deepEqual(read(viewer.exportScene()), before, 'second undo takes back the switch');
+      overlay.close();
+    });
+  }
+
   // BUG36d
   it('asks before closing with unsaved changes and then discards them (BUG36d)', async () => {
     const viewer = setupViewer('viewer');

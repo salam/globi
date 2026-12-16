@@ -39,7 +39,7 @@ export const AGENT_MANIFEST = {
     { name: 'on', params: ['event: string', 'callback: function'], description: 'Listen for events' },
     { name: 'off', params: ['event: string', 'callback: function'], description: 'Remove event listener' },
   ],
-  events: ['sceneChange', 'markerClick', 'inspectSelect', 'searchResults', 'keyboardNavigate', 'themeChange', 'planetChange'],
+  events: ['sceneChange', 'markerClick', 'inspectSelect', 'searchResults', 'keyboardNavigate', 'themeChange', 'planetChange', 'projectionChange'],
 };
 
 function randomId(prefix = 'id') {
@@ -116,7 +116,7 @@ export function createAgentAPI({ viewer, viewStateQuery, describer, llmsTxt, con
     },
 
     setProjection(name) {
-      if (controller) controller.setProjection(name);
+      viewer.setProjection(name);
     },
 
     // --- Mutate (thin wrappers over setScene) ---

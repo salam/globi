@@ -362,8 +362,8 @@ export class GlobeController {
   }
 
   setStudioOptions(opts) {
-    if (typeof this.#globeRenderer.setStudioOptions === 'function') {
-      this.#globeRenderer.setStudioOptions(opts);
+    for (const renderer of [this.#globeRenderer, this.#flatMapRenderer]) {
+      if (typeof renderer?.setStudioOptions === 'function') renderer.setStudioOptions(opts);
     }
   }
 
