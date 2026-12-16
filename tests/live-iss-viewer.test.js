@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mountViewer, runFrame } from './helpers/mountRealGlobe.js';
 import { MINUTE, T0, issService, lonAt, settle } from './helpers/issService.js';
+import { normalizeScene } from '../src/scene/schema.js';
+import { shownEntities } from '../src/scene/visibility.js';
 
 const { window } = globalThis;
 
@@ -342,4 +344,15 @@ test('Studio gets a still map, and closing it starts the station again', async (
   await pass(0);
   assert.equal(service.requests.length, 2);
   assert.ok(Math.abs(station().lon - lonAt(T0 + 10 * MINUTE)) < 1e-6);
+});
+
+test('only a station waits for its position, not a path, an arc or a region with its id', () => {
+  const id = 'iss-current';
+  const scene = normalizeScene({
+    markers: [{ id }],
+    arcs: [{ id, start: { lat: 1, lon: 1 }, end: { lat: 2, lon: 2 } }],
+    paths: [{ id, points: [{ lat: 1, lon: 1 }, { lat: 2, lon: 2 }] }],
+    regions: [{ id, geojson: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } }],
+  });
+  assert.deepEqual(['markers', 'arcs', 'paths', 'regions'].map((kind) => shownEntities(scene[kind]).length), [0, 1, 1, 1]);
 });

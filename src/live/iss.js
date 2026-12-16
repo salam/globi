@@ -266,28 +266,33 @@ export class LiveIss {
   }
 
   #planFetch() {
+    if (this.#request) return; // plans the next one itself when it ends
     this.#clearTimer(this.#timer);
     const wait = Math.min(REFRESH_MS, Math.max(0, this.#nextFetchAt - this.#now()));
     this.#timer = this.#setTimer(this.#fetch, wait);
   }
 
   #fetch = async () => {
-    this.#request?.abort();
+    const askedAt = this.#now();
     const request = new AbortController();
     this.#request = request;
     const limit = this.#setTimer(() => request.abort(), TIME_LIMIT_MS);
     let track = null;
     try {
-      track = await fetchTrack(this.#fetchImpl, this.#now(), request.signal);
+      track = await fetchTrack(this.#fetchImpl, askedAt, request.signal);
     } catch {
       // No connection, the service is down or too slow: what is on show stays
     }
     this.#clearTimer(limit);
     if (this.#request !== request) return; // stopped in the meantime
     this.#request = null;
-    this.#nextFetchAt = this.#now() + (track ? REFRESH_MS : RETRY_MS);
+    const now = this.#now();
+    const isCurrent = track !== null && positionAt(track.waypoints, now) !== null;
+    this.#nextFetchAt = now + (isCurrent ? REFRESH_MS : RETRY_MS);
+    // Out of date on arrival, e.g. after the computer slept: ask again, but once a minute at most
+    if (track && !isCurrent) this.#nextFetchAt = askedAt + RETRY_MS;
     this.#planFetch();
-    if (!track) return;
+    if (!isCurrent) return;
     this.#track = track;
     this.#showNow();
   };
@@ -303,7 +308,7 @@ export class LiveIss {
     const place = positionAt(this.#track.waypoints, now);
     if (!place) {
       // After a long break, e.g. a laptop that slept. The station stays until the next answer.
-      if (!this.#request) this.#planFetch();
+      this.#planFetch();
       return;
     }
     if (Math.abs(now - this.#recordedAt) >= RECORD_MS) {

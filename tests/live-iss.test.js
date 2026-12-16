@@ -106,7 +106,10 @@ test('a recorded station without a name gets the name of the station', () => {
 
 // --- When it asks ---
 
-/** A LiveIss on a clock, frames and a browser tab that the test moves. */
+/**
+ * A LiveIss on clocks, frames and a browser tab that the test moves. Timers have a clock of
+ * their own: it stands still while the computer sleeps, the time of day doesn't.
+ */
 function setUp() {
   const service = issService();
   const page = new EventTarget();
@@ -116,6 +119,7 @@ function setUp() {
   page.addEventListener = (type, fn) => { listeners.add(fn); addEventListener.call(page, type, fn); };
   page.removeEventListener = (type, fn) => { listeners.delete(fn); removeEventListener.call(page, type, fn); };
   let now = T0;
+  let awakeMs = 0;
   const timers = new Map();
   const frames = new Map();
   let id = 0;
@@ -126,7 +130,7 @@ function setUp() {
     move: (places) => moves.push(places.get('iss-current')),
     fetchImpl: service.fetch,
     now: () => now,
-    setTimer: (fn, wait) => { timers.set(++id, { fn, at: now + wait }); return id; },
+    setTimer: (fn, wait) => { timers.set(++id, { fn, at: awakeMs + wait }); return id; },
     clearTimer: (timer) => timers.delete(timer),
     requestFrame: (fn) => { frames.set(++id, fn); return id; },
     cancelFrame: (frame) => frames.delete(frame),
@@ -140,20 +144,23 @@ function setUp() {
       due.forEach((fn) => fn());
     },
     async pass(ms, { asleep = false } = {}) {
-      const end = now + ms;
       if (asleep) {
-        now = end;
+        now += ms;
         return;
       }
+      const start = now - awakeMs;
+      const end = awakeMs + ms;
       for (;;) {
         const next = [...timers].filter(([, timer]) => timer.at <= end).sort(([, a], [, b]) => a.at - b.at)[0];
         if (!next) break;
         timers.delete(next[0]);
-        now = Math.max(now, next[1].at);
+        awakeMs = Math.max(awakeMs, next[1].at);
+        now = start + awakeMs;
         next[1].fn();
         await settle();
       }
-      now = end;
+      awakeMs = end;
+      now = start + end;
     },
     async hide(hidden) {
       page.hidden = hidden;
@@ -261,7 +268,6 @@ test('the positions run out while a request is under way: no second one, and sto
   service.slow = true;
   await pass(5 * MINUTE);
   assert.equal(service.requests.length, 2);
-  // The computer sleeps: no timers, but the next frame comes an hour later
   await pass(60 * MINUTE, { asleep: true });
   frame();
   await pass(0);
@@ -271,6 +277,42 @@ test('the positions run out while a request is under way: no second one, and sto
   for (const { respond } of service.requests.slice(1)) respond();
   await settle();
   assert.deepEqual([records.length, timers.size, frames.size], [0, 0, 0]);
+});
+
+test('an answer that comes only after a long sleep is out of date: asks again at once', async () => {
+  const { live, service, pass, records, moves } = setUp();
+  service.slow = true;
+  live.start();
+  await pass(0);
+  await pass(60 * MINUTE, { asleep: true });
+  service.slow = false;
+  service.requests[0].respond();
+  await settle();
+  assert.deepEqual([records, moves], [[], []]);
+  await pass(0);
+  assert.equal(service.requests.length, 2);
+  assert.deepEqual(records, [T0 + 60 * MINUTE]);
+  await pass(5 * MINUTE - 1);
+  assert.equal(service.requests.length, 2, 'then every 5 minutes again');
+});
+
+test('answers that are always out of date are asked for once a minute at most', async () => {
+  const { live, service, pass } = setUp();
+  live.start();
+  // The last known position is a second after the question, and the answer takes two
+  for (let i = 1; i <= 3; i++) {
+    service.slow = true;
+    await pass(0);
+    assert.equal(service.requests.length, i);
+    const asked = T0 / 1000 + (i - 1) * 60;
+    service.answer = [-600, 1].map((seconds) => ({ timestamp: asked + seconds, latitude: 0, longitude: 0, altitude: 420, velocity: 1 }));
+    await pass(2000);
+    service.requests.at(-1).respond();
+    await settle();
+    await pass(MINUTE - 2001);
+    assert.equal(service.requests.length, i);
+    await pass(1);
+  }
 });
 
 test('a request without an answer ends after 30 seconds and counts as a failure', async () => {
