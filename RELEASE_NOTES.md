@@ -6,6 +6,7 @@
 * The station's description always says when it was there, so a copied or exported map never looks newer than it is
 * Without a connection, a live map shows the last known position
 * The space station no longer takes the wrong way around the planet when it crosses the date line
+* A map now opens at the zoom you set for its start (`camera.zoom`), not only at the right place
 
 ## Version 1.0.12 (Wed, Dec 16 07:21)
 

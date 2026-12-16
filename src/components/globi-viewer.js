@@ -1585,10 +1585,9 @@ export class GlobiViewerElement extends HTMLElement {
         zoom = startZoom + (targetZoom - startZoom) * t;
       }
 
-      this.#controller.flyTo(
-        { lat: next.lat, lon: next.lon },
-        { zoom }
-      );
+      // The flat map only changes its zoom for a target that has one
+      const place = { lat: next.lat, lon: next.lon };
+      this.#controller.flyTo(options.zoom != null ? { ...place, zoom } : place, { zoom });
       this.#updateNavigationHud();
 
       if (t >= 1) {
@@ -2108,7 +2107,7 @@ export class GlobiViewerElement extends HTMLElement {
     if (scene.camera && Number.isFinite(scene.camera.lat) && Number.isFinite(scene.camera.lon)) {
       this.flyTo(
         { lat: scene.camera.lat, lon: scene.camera.lon },
-        { durationMs: 1200, zoomArc: true }
+        { durationMs: 1200, zoomArc: true, zoom: Number.isFinite(scene.camera.zoom) ? scene.camera.zoom : undefined }
       );
     }
     this.#followIss(result);

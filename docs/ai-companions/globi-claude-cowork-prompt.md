@@ -36,6 +36,7 @@ Website: https://globi.world
   "paths": [],                   // array of Path objects
   "regions": [],                 // array of Region objects
   "animations": [],              // array of Animation objects
+  "camera": { "lat": 47, "lon": 8, "zoom": 1.5 }, // optional starting view; zoom 0.3 (far) to 2.7 (close)
   "cameraAnimation": [],         // array of camera keyframes
   "filters": [],                 // array of Filter objects
   "dataSources": [],             // array of DataSource objects

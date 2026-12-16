@@ -88,6 +88,11 @@ You can switch language using the locale selector.
 - In Studio the station stands still while you edit. It moves on when you close Studio.
 - Good to know: while such a map is open, the browsers of your visitors contact the website `wheretheiss.at` every few minutes to ask for the position. Mention this in your privacy notice if you have one.
 
+## 2i) Choose where the map opens
+- Add the place to look at and the zoom to the JSON of your map: `"camera": { "lat": 47, "lon": 8, "zoom": 1.8 }`
+- Zoom `1` shows the whole globe and `2.7` is as close as the globe goes. Map view can go closer; on a wide screen, the world fills it at about `1.6`.
+- Leave `zoom` out to keep the zoom as it is.
+
 ## 2b) Use Inspect mode for instant editing
 - Keep `Inspect mode on click` enabled.
 - Click any marker, path, arc, or region directly on the globe.
