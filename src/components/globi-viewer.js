@@ -884,7 +884,7 @@ export class GlobiViewerElement extends HTMLElement {
       this.#renderTimeFilter(scene);
       this.#usedFilters.delete('category');
       this.#usedFilters.delete('dates');
-      if (this.#controller.getProjection() !== 'globe') this.#reapplyFilters(); // drops those of the map before
+      this.#reapplyFilters(); // the search is still there
       this.#syncCelestialSelection(scene.planet?.id);
       this.#updateProjectionButton();
       this.#updateNavigationHud();

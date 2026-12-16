@@ -122,3 +122,11 @@ test('another map on the flat map starts without the filters of the map before',
   assert.equal($('.search-input').value, 'os');
   assert.deepEqual(names(), ['Ostend'], 'a search looks for the names of the new map');
 });
+
+// BUG103b
+test('a search stays on the globe when another map is set', (t) => {
+  const { viewer, shown, search } = setUp(t);
+  search('os');
+  viewer.setScene({ ...MAP, markers: [marker('Ostend', 10, 'city', '03'), marker('Faro', 20, 'city', '03')] });
+  assert.deepEqual(shown.globe, { ...NONE, filterCallouts: ['Ostend'] });
+});
