@@ -3,7 +3,8 @@ import { createTranslator } from '../i18n/index.js';
 import { FlatMapRenderer } from '../renderer/flatMapRenderer.js';
 import { ThreeGlobeRenderer } from '../renderer/threeGlobeRenderer.js';
 import { createEmptyScene } from '../scene/schema.js';
-import { SceneStore } from '../scene/store.js';
+import { SceneStore, withItems } from '../scene/store.js';
+import { isShown } from '../scene/visibility.js';
 import { sanitizeHtml } from '../security/sanitize.js';
 import { Emitter } from '../utils/emitter.js';
 
@@ -47,6 +48,7 @@ export class GlobeController {
   #translate;
   #unsubStore;
   #scene;
+  #openCallouts = [];
 
   constructor(options = {}) {
     const scene = options.initialScene ?? createEmptyScene(options.locale ?? 'en');
@@ -134,9 +136,42 @@ export class GlobeController {
       }
     }
 
+    this.#activeRenderer.setOpenCallouts?.(this.#openCallouts);
     if (this.#scene) {
       this.#activeRenderer.renderScene(this.#scene);
     }
+  }
+
+  /**
+   * Show new versions of markers, paths and data sources without touching anything else
+   * on the map: no sceneChange event, and what is drawn keeps its filters.
+   *
+   * @param {{ markers: object[], paths: object[], dataSources: object[] }} changes
+   * @returns {{ scene: object, redrawn: boolean }} the map on show, and whether all of it
+   *   had to be drawn again, without its filters, because a marker or path is new
+   *   or has another label
+   */
+  updateItems(changes) {
+    const before = this.#scene;
+    const items = this.#store.updateItems(changes);
+    this.#scene = withItems(before, items);
+    const isDrawn = (key) => items[key].every((next) => before[key].some((item) => (
+      item.id === next.id && item.category === next.category && isShown(item) === isShown(next)
+      && JSON.stringify(item.calloutLabel) === JSON.stringify(next.calloutLabel)
+    )));
+    const redrawn = !(isDrawn('markers') && isDrawn('paths'));
+    if (redrawn) this.#activeRenderer.renderScene(this.#scene);
+    else this.#activeRenderer.updateItems?.(this.#scene, items);
+    return { scene: this.#scene, redrawn };
+  }
+
+  /**
+   * Shows markers at other places until the map is drawn anew.
+   *
+   * @param {Map<string, { lat: number, lon: number, alt: number }>} positions
+   */
+  moveMarkers(positions) {
+    this.#activeRenderer.moveMarkers?.(positions);
   }
 
   getProjection() {
@@ -279,6 +314,22 @@ export class GlobeController {
       return null;
     }
     return this.#activeRenderer.hitTest(clientX, clientY, options);
+  }
+
+  /** The marker that a pointer at this place means: the one there, or one close by. */
+  markerAt(clientX, clientY) {
+    return this.#activeRenderer.markerAt?.(clientX, clientY) ?? null;
+  }
+
+  /**
+   * Shows the labels of these markers, of those that wait for the pointer or a click.
+   * They stay open when the map is drawn again or the projection changes.
+   *
+   * @param {string[]} markerIds
+   */
+  setOpenCallouts(markerIds) {
+    this.#openCallouts = markerIds;
+    this.#activeRenderer.setOpenCallouts?.(markerIds);
   }
 
   filterCallouts(matchingIds) {

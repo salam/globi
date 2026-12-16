@@ -10,6 +10,7 @@ import { greatCircleArc, densifyPath } from '../math/geo.js';
 import { FlatMapTextureProjector } from './flatMapTextureProjector.js';
 import { getBodyLabels } from './bodyLabels.js';
 import { getThemePalette } from './themePalette.js';
+import { readableColor } from './readableColor.js';
 import { shownEntities } from '../scene/visibility.js';
 import { resolveTexturePaths } from './textureLoader.js';
 
@@ -23,6 +24,15 @@ function clamp(v, lo, hi) {
 function wrapLon(lon) {
   return ((lon + 180) % 360 + 360) % 360 - 180;
 }
+
+/** Half the size at which a marker is drawn, in canvas pixels. */
+function markerRadius({ visualType, assetUri, markerScale, size }) {
+  if (visualType === 'image' && assetUri) return Math.max(16, (markerScale || 0.014) * 1600) / 2;
+  return size || 6;
+}
+
+// Offsets and blur of the shadows that together outline a name
+const OUTLINE = ['1px 1px 0', '1px -1px 0', '-1px 1px 0', '-1px -1px 0', '0 0 2px', '0 0 3px', '0 0 4px'];
 
 export class FlatMapRenderer {
   // --- private state ---
@@ -42,8 +52,10 @@ export class FlatMapRenderer {
   #studioOptions = {};
   #textureImage = null;
   #textureProjector = null;
+  #places = null; // where moving markers are now, until the next renderScene
   #markerFilter = null;
   #calloutFilter = null;
+  #openCallouts = new Set();
   #arcFilter = null;
   #imageCache = new Map();
   #pathFilter = null;
@@ -111,6 +123,7 @@ export class FlatMapRenderer {
 
   renderScene(scene) {
     this.#scene = scene;
+    this.#places = null;
     if (scene && scene.projection && scene.projection !== 'globe') {
       this.#projectionName = scene.projection;
     }
@@ -119,6 +132,31 @@ export class FlatMapRenderer {
     // Kick off arc reveal animations for arcs that have animationTime
     this.#initArcAnimations(this.#shown(scene?.arcs));
     this.#render();
+  }
+
+  /**
+   * Shows markers at other places, with their labels. `positions`: id → { lat, lon, alt }.
+   * Draws only once one of them has moved visibly.
+   */
+  moveMarkers(positions) {
+    if (this.#places && ![...positions].some(([id, place]) => this.#isVisibleMove(this.#places.get(id), place))) return;
+    this.#places = positions;
+    this.#render();
+  }
+
+  #isVisibleMove(from, to) {
+    if (!from) return true;
+    const [a, b] = [from, to].map(({ lat, lon }) => this.projectPointToClient(lat, lon));
+    return !a || !b || Math.hypot(a.x - b.x, a.y - b.y) >= 0.5;
+  }
+
+  #placeOf(marker) {
+    return this.#places?.get(marker.id) ?? marker;
+  }
+
+  /** Takes over a scene with new versions of some items. They show with the next drawing. */
+  updateItems(scene) {
+    this.#scene = scene;
   }
 
   setStudioOptions(opts) {
@@ -168,7 +206,10 @@ export class FlatMapRenderer {
     let closestDist = Infinity;
     for (const marker of markers) {
       if (this.#markerFilter && !this.#markerFilter(marker)) continue;
-      const px = this.projectPointToClient(marker.lat, marker.lon);
+      const { lat, lon } = this.#placeOf(marker);
+      const proj = getProjection(this.#projectionName);
+      if (proj.isVisible && !proj.isVisible(lat, lon, this.#centerLat, this.#centerLon)) continue;
+      const px = this.projectPointToClient(lat, lon);
       if (!px) continue;
       const dx = clientX - px.x;
       const dy = clientY - px.y;
@@ -179,6 +220,10 @@ export class FlatMapRenderer {
       }
     }
     return closest;
+  }
+
+  markerAt(clientX, clientY) {
+    return this.hitTest(clientX, clientY);
   }
 
   projectPointToClient(lat, lon) {
@@ -200,24 +245,34 @@ export class FlatMapRenderer {
   }
 
   filterMarkers(matchingIds) {
+    if (matchingIds == null && !this.#markerFilter) return;
     this.#markerFilter = this.#toFilterPredicate(matchingIds);
     this.#dirty = true;
     this.#render();
   }
 
+  /** Shows the "hover" and "click" labels of these markers, and no others. */
+  setOpenCallouts(markerIds) {
+    this.#openCallouts = new Set(markerIds);
+    this.#renderCallouts(this.#scene);
+  }
+
   filterCallouts(matchingIds) {
+    if (matchingIds == null && !this.#calloutFilter) return;
     this.#calloutFilter = this.#toFilterPredicate(matchingIds);
     this.#dirty = true;
     this.#render();
   }
 
   filterArcs(matchingIds) {
+    if (matchingIds == null && !this.#arcFilter) return;
     this.#arcFilter = this.#toFilterPredicate(matchingIds);
     this.#dirty = true;
     this.#render();
   }
 
   filterPaths(matchingIds) {
+    if (matchingIds == null && !this.#pathFilter) return;
     this.#pathFilter = this.#toFilterPredicate(matchingIds);
     this.#dirty = true;
     this.#render();
@@ -467,7 +522,7 @@ export class FlatMapRenderer {
   }
 
   #renderCallouts(scene) {
-    if (!this.#overlay) return;
+    if (!this.#overlay || !this.#palette) return;
     while (this.#overlay.firstChild) this.#overlay.removeChild(this.#overlay.firstChild);
 
     const markers = this.#shown(scene?.markers);
@@ -476,7 +531,8 @@ export class FlatMapRenderer {
 
     for (const marker of markers) {
       if (this.#markerFilter && !this.#markerFilter(marker)) continue;
-      if (this.#calloutFilter && !this.#calloutFilter(marker)) continue;
+      const isOpen = this.#openCallouts.has(marker.id);
+      if (this.#calloutFilter && !this.#calloutFilter(marker) && !isOpen) continue;
 
       const mode = marker.calloutMode ?? 'always';
       if (mode === 'none') continue;
@@ -484,9 +540,10 @@ export class FlatMapRenderer {
       const label = this.#resolveLabel(marker);
       if (!label) continue;
 
-      if (proj.isVisible && !proj.isVisible(marker.lat, marker.lon, this.#centerLat, this.#centerLon)) continue;
+      const { lat, lon } = this.#placeOf(marker);
+      if (proj.isVisible && !proj.isVisible(lat, lon, this.#centerLat, this.#centerLon)) continue;
 
-      const { x, y } = proj.project(marker.lat, marker.lon, this.#centerLat, this.#centerLon);
+      const { x, y } = proj.project(lat, lon, this.#centerLat, this.#centerLon);
       const { px, py } = this.#projectionToPixel(x, y);
 
       // Cull if outside canvas
@@ -494,20 +551,23 @@ export class FlatMapRenderer {
       const h = this.#canvas ? this.#canvas.height : 0;
       if (px < -100 || px > w + 100 || py < -100 || py > h + 100) continue;
 
-      const color = marker.color || '#e8f0ff';
+      // The name stands just above the marker, with an outline in the colour of the background
+      const background = this.#palette.backgroundFlat;
       const div = document.createElement('div');
       div.textContent = label;
       div.style.cssText = `
         position: absolute;
         left: ${px / this.#dpr}px;
-        top: ${(py / this.#dpr) - 16}px;
-        transform: translateX(-50%);
+        top: ${(py - markerRadius(marker)) / this.#dpr - 1}px;
+        transform: translate(-50%, -100%);
         font-size: 11px;
-        color: ${color};
+        color: ${readableColor(marker.color || '#e8f0ff', background)};
         white-space: nowrap;
         pointer-events: none;
-        text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+        text-shadow: ${OUTLINE.map((offset) => `${offset} ${background}`).join(', ')};
       `;
+      // Screen readers read labels that wait for the pointer or a click as well
+      if (mode !== 'always' && !isOpen) div.style.opacity = '0';
       this.#overlay.appendChild(div);
     }
   }
@@ -761,7 +821,8 @@ export class FlatMapRenderer {
     for (const marker of markers) {
       if (this.#markerFilter && !this.#markerFilter(marker)) continue;
 
-      const { x, y } = proj.project(marker.lat, marker.lon, this.#centerLat, this.#centerLon);
+      const { lat, lon } = this.#placeOf(marker);
+      const { x, y } = proj.project(lat, lon, this.#centerLat, this.#centerLon);
       const { px, py } = this.#projectionToPixel(x, y);
 
       ctx.save();
@@ -769,8 +830,7 @@ export class FlatMapRenderer {
       if (marker.visualType === 'image' && marker.assetUri) {
         const entry = this.#loadMarkerImage(marker.assetUri);
         if (entry.loaded) {
-          const scale = marker.markerScale || 0.014;
-          const size = Math.max(16, scale * 1600);
+          const size = markerRadius(marker) * 2;
           ctx.drawImage(entry.img, px - size / 2, py - size / 2, size, size);
         } else {
           // Fallback dot while loading
@@ -780,7 +840,7 @@ export class FlatMapRenderer {
           ctx.fill();
         }
       } else {
-        const radius = marker.size || 6;
+        const radius = markerRadius(marker);
         ctx.fillStyle = marker.color || '#e44';
         ctx.beginPath();
         ctx.arc(px, py, radius, 0, Math.PI * 2);

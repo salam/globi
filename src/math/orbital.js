@@ -1,4 +1,6 @@
 import { getCelestialPreset } from '../scene/celestial.js';
+import { latLonToCartesian } from './geo.js';
+import { getSubsolarPoint } from './solar.js';
 
 const DEG_TO_RAD = Math.PI / 180;
 const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
@@ -39,6 +41,10 @@ function heliocentricLongitude(bodyConfig, daysSinceEpoch) {
 /**
  * Compute the sun direction in body-fixed coordinates for any celestial body.
  *
+ * For the Earth it points to the place where the sun is overhead. For other bodies it is an
+ * estimate: the side that faces the sun isn't reliable, as this calculation doesn't know
+ * how they were turned at its start (J2000).
+ *
  * Returns a plain { x, y, z } unit vector pointing from the body toward the sun.
  * The renderer wraps this in THREE.Vector3 for shader uniforms.
  *
@@ -48,6 +54,11 @@ function heliocentricLongitude(bodyConfig, daysSinceEpoch) {
  */
 export function getSunDirectionForBody(bodyConfig, dateInput) {
   const date = resolveDate(dateInput);
+  if (bodyConfig.id === 'earth') {
+    const { lat, lon } = getSubsolarPoint(date);
+    return latLonToCartesian(lat, lon);
+  }
+
   const days = daysSinceJ2000(date);
 
   // For moons, use the parent planet's heliocentric position

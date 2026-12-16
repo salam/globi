@@ -13,6 +13,7 @@ import {
   SpriteMaterial,
   TextureLoader,
 } from 'three';
+import { positionAt } from '../live/iss.js';
 import { latLonToCartesian } from '../math/geo.js';
 
 function createDotTexture(color = '#ff6a00') {
@@ -92,7 +93,7 @@ export class MarkerManager {
   #group = null;
   #pulseSprites = [];
   #hasPulse = false;
-  #issTrack = null; // { object, waypoints, fetchedAtMs }
+  #issTrack = null; // { object, waypoints }
   #issProjectedLine = null; // Three.js Line for short extrapolated path
   #issProjectedLastUpdateMs = 0; // throttle projected line updates
 
@@ -103,11 +104,7 @@ export class MarkerManager {
     this.#pulseSprites = [];
     this.#hasPulse = false;
     this.#issTrack = null;
-    if (this.#issProjectedLine) {
-      this.#issProjectedLine.geometry?.dispose();
-      this.#issProjectedLine.material?.dispose();
-      this.#issProjectedLine = null;
-    }
+    this.#removeProjectedLine();
     this.#issProjectedLastUpdateMs = 0;
 
     for (const marker of markers) {
@@ -156,17 +153,13 @@ export class MarkerManager {
         this.#issTrack = {
           object: obj,
           waypoints: marker.orbitWaypoints,
-          fetchedAtMs: marker.fetchedAtMs ?? Date.now(),
         };
-        this.#issStartPerfMs = typeof performance !== 'undefined' ? performance.now() : 0;
-        console.log(`[ISS] orbit interpolation enabled — ${marker.orbitWaypoints.length} waypoints, fetchedAt=${this.#issTrack.fetchedAtMs}`);
       }
 
       // Add pulsating ring sprite(s) for markers with pulse: true
       if (marker.pulse) {
         this.#hasPulse = true;
         const ringCount = isIssModel ? 2 : 1;
-        console.log(`[ISS] pulse rings: count=${ringCount}, isIss=${isIssModel}, markerId=${marker.id}`);
         for (let r = 0; r < ringCount; r++) {
           const ringTexture = createPulseRingTexture(marker.color || '#f5d547');
           const ringMaterial = new SpriteMaterial({
@@ -224,31 +217,12 @@ export class MarkerManager {
   #interpolateIss() {
     const track = this.#issTrack;
     if (!track) return;
-    const { object, waypoints, fetchedAtMs } = track;
-    const perfNow = typeof performance !== 'undefined' ? performance.now() : 0;
-    const nowMs = fetchedAtMs + (perfNow - this.#issStartPerfMs);
-    // Find bracketing waypoints
-    let i = 0;
-    while (i < waypoints.length - 1 && waypoints[i + 1].timestampMs <= nowMs) i++;
-    if (i >= waypoints.length - 1) {
-      // One-time diagnostic: log why interpolation can't proceed
-      if (!this._issDebugLogged) {
-        this._issDebugLogged = true;
-        const first = waypoints[0]?.timestampMs;
-        const last = waypoints[waypoints.length - 1]?.timestampMs;
-        console.warn(`[ISS] interpolation stuck — nowMs=${nowMs}, waypoints range=[${first}..${last}], count=${waypoints.length}, fetchedAtMs=${fetchedAtMs}, perfNow=${perfNow.toFixed(0)}, startPerf=${this.#issStartPerfMs.toFixed(0)}`);
-      }
-      return;
-    }
-    const a = waypoints[i];
-    const b = waypoints[i + 1];
-    const span = b.timestampMs - a.timestampMs;
-    const t = span > 0 ? Math.min(1, Math.max(0, (nowMs - a.timestampMs) / span)) : 0;
-
-    const lat = a.lat + (b.lat - a.lat) * t;
-    const lon = a.lon + (b.lon - a.lon) * t;
-    const alt = a.alt + (b.alt - a.alt) * t;
-    const pos = latLonToCartesian(lat, lon, 1, alt);
+    const { object, waypoints } = track;
+    const nowMs = Date.now();
+    // Outside the known time the station stays where the scene puts it
+    const place = positionAt(waypoints, nowMs);
+    if (!place) return;
+    const pos = latLonToCartesian(place.lat, place.lon, 1, place.alt);
 
     object.position.set(pos.x, pos.y, pos.z);
     object.lookAt(0, 0, 0);
@@ -261,10 +235,9 @@ export class MarkerManager {
     }
 
     // Rebuild short projected dashed line every ~10s
-    if (this.#group && (this.#issProjectedLastUpdateMs === 0 || perfNow - this.#issProjectedLastUpdateMs > 10_000)) {
-      this.#issProjectedLastUpdateMs = perfNow;
-      this.#rebuildProjectedLine(nowMs, lat, lon, alt, waypoints);
-      console.log(`[ISS] projected line rebuilt — lat=${lat.toFixed(2)} lon=${lon.toFixed(2)}`);
+    if (this.#group && nowMs - this.#issProjectedLastUpdateMs > 10_000) {
+      this.#issProjectedLastUpdateMs = nowMs;
+      this.#rebuildProjectedLine(nowMs, place, waypoints);
     }
   }
 
@@ -272,35 +245,17 @@ export class MarkerManager {
    * Build a short dashed line from the current interpolated ISS position
    * to ~10s ahead along the orbit waypoints.
    */
-  #rebuildProjectedLine(nowMs, curLat, curLon, curAlt, waypoints) {
-    // Remove old projected line
-    if (this.#issProjectedLine && this.#group) {
-      this.#group.remove(this.#issProjectedLine);
-      this.#issProjectedLine.geometry?.dispose();
-      this.#issProjectedLine.material?.dispose();
-      this.#issProjectedLine = null;
-    }
+  #rebuildProjectedLine(nowMs, current, waypoints) {
+    this.#removeProjectedLine();
 
     const lookAheadMs = 10_000; // 10 seconds ahead
-    const targetMs = nowMs + lookAheadMs;
     const steps = 6;
-    const positions = [latLonToCartesian(curLat, curLon, 1, curAlt)];
+    const positions = [latLonToCartesian(current.lat, current.lon, 1, current.alt)];
 
     for (let s = 1; s <= steps; s++) {
-      const sampleMs = nowMs + (lookAheadMs * s) / steps;
-      const actualMs = Math.min(sampleMs, targetMs);
-      // Find bracketing waypoints for this future time
-      let j = 0;
-      while (j < waypoints.length - 1 && waypoints[j + 1].timestampMs <= actualMs) j++;
-      if (j >= waypoints.length - 1) break;
-      const wa = waypoints[j];
-      const wb = waypoints[j + 1];
-      const span = wb.timestampMs - wa.timestampMs;
-      const ft = span > 0 ? Math.min(1, Math.max(0, (actualMs - wa.timestampMs) / span)) : 0;
-      const sLat = wa.lat + (wb.lat - wa.lat) * ft;
-      const sLon = wa.lon + (wb.lon - wa.lon) * ft;
-      const sAlt = wa.alt + (wb.alt - wa.alt) * ft;
-      positions.push(latLonToCartesian(sLat, sLon, 1, sAlt));
+      const place = positionAt(waypoints, nowMs + (lookAheadMs * s) / steps);
+      if (!place) break;
+      positions.push(latLonToCartesian(place.lat, place.lon, 1, place.alt));
     }
 
     if (positions.length < 2) return;
@@ -327,8 +282,12 @@ export class MarkerManager {
     this.#issProjectedLine = line;
   }
 
-  /** Performance.now() baseline for ISS interpolation timing. */
-  #issStartPerfMs = 0;
+  #removeProjectedLine() {
+    this.#issProjectedLine?.removeFromParent();
+    this.#issProjectedLine?.geometry.dispose();
+    this.#issProjectedLine?.material.dispose();
+    this.#issProjectedLine = null;
+  }
 
   hasPulseAnimations() {
     return this.#hasPulse || this.#issTrack !== null;
@@ -373,6 +332,30 @@ export class MarkerManager {
     }
   }
 
+  /** Puts markers at other places, with their pulse rings. `positions`: id → { lat, lon, alt } */
+  moveMarkers(positions) {
+    if (!this.#group) return;
+    for (const child of this.#group.children) {
+      const place = positions.get(child.userData?.markerId);
+      if (!place) continue;
+      const { x, y, z } = latLonToCartesian(place.lat, place.lon, 1, place.alt);
+      child.position.set(x, y, z);
+      if (child.isGroup) child.lookAt(0, 0, 0); // the model of the space station
+    }
+  }
+
+  /** Takes over a new version of a marker that is drawn already, without moving it. */
+  setMarker(marker) {
+    const entry = this.#markerMap.get(marker.id);
+    if (!entry) return;
+    entry.marker = marker;
+    entry.object.userData.marker = marker;
+    if (this.#issTrack?.object === entry.object) {
+      this.#issTrack = null;
+      this.#removeProjectedLine();
+    }
+  }
+
   filterMarkers(matchingIds) {
     if (!this.#group) return;
     if (!matchingIds) {
@@ -401,11 +384,7 @@ export class MarkerManager {
     this.#markerMap.clear();
     this.#pulseSprites = [];
     this.#hasPulse = false;
-    if (this.#issProjectedLine) {
-      this.#issProjectedLine.geometry?.dispose();
-      this.#issProjectedLine.material?.dispose();
-      this.#issProjectedLine = null;
-    }
+    this.#removeProjectedLine();
     for (const tex of this.#textureCache.values()) tex.dispose();
     this.#textureCache.clear();
   }

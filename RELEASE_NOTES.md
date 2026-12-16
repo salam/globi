@@ -3,6 +3,21 @@
 ## Version 1.0.14 (Wed, Dec 16 17:43)
 
 * "Try the Editor" always opens Studio close to the ships, also while the page is still loading
+* Maps can now follow the International Space Station live: add `"live": "iss"` to a map, and the station moves on the globe and in map view, together with its name and its recent orbit
+* The station's description always says when it was there, so a copied or exported map never looks newer than it is
+* Without a connection, a live map shows the last known position
+* The space station no longer takes the wrong way around the planet when it crosses the date line
+* A map now opens at the zoom you set for its start (`camera.zoom`), not only at the right place
+* What you filter or search for now stays when you switch between the globe and map view
+* Names faded out by a search now stay faded when you zoom
+* A map that opens as a flat map now comes back in the same shape when you switch to the globe and back
+* On phones, the search, the filter menu and all buttons at the top are now within reach, in several lines
+* Studio: a map with a starting view no longer jumps back to it whenever you change something
+* Marker labels can now wait until you need them: set to "hover" they show when you point at the marker, set to "click" when you click it. On phones and tablets, a tap opens both. This works on the globe and in map view
+* Searching or filtering no longer opens labels that should stay closed
+* In map view, the names of markers are easier to read in light and dark themes, and no longer lie on their dots
+* Maps of the Earth with sunlight now show day and night where they really are. Before, the wrong side of the planet was lit, so every such map looks different now
+* On these maps, the night side is now really dark, with the lights of the cities. The ready-made examples and maps with the fixed light or with their own picture of the Earth have no night side, as before
 * Reloading the page keeps Studio open, with your changes and the view you had
 * You can link straight to a map in Studio: add `#!studio=` and the id of the globe to the page address, for example `https://globi.world/#!studio=viewer-hormuz`
 

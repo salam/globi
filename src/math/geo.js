@@ -74,28 +74,35 @@ export function greatCircleDistanceDegrees(start, end) {
   return toDegrees(Math.acos(dot));
 }
 
+/**
+ * The shortest way over the surface between two places.
+ *
+ * @returns {(t: number) => { lat: number, lon: number, alt: number }} the place at a
+ *   share of the way, from 0 to 1. The altitude changes evenly.
+ */
+export function greatCircle(start, end) {
+  const startAlt = Number(start.alt ?? 0);
+  const endAlt = Number(end.alt ?? 0);
+  const a = normalizeVector(latLonToCartesian(start.lat, start.lon, 1, 0));
+  const b = normalizeVector(latLonToCartesian(end.lat, end.lon, 1, 0));
+
+  return (t) => {
+    const vec = slerpUnitVectors(a, b, t);
+    const { lat, lon } = cartesianToLatLon(vec.x, vec.y, vec.z);
+    return { lat, lon, alt: startAlt + (endAlt - startAlt) * t };
+  };
+}
+
 export function greatCircleArc(start, end, options = {}) {
   const segments = Math.max(1, Math.floor(options.segments ?? 64));
   const maxAltitude = Number(options.maxAltitude ?? 0);
-  const startAlt = Number(start.alt ?? 0);
-  const endAlt = Number(end.alt ?? 0);
-
-  const a = normalizeVector(latLonToCartesian(start.lat, start.lon, 1, 0));
-  const b = normalizeVector(latLonToCartesian(end.lat, end.lon, 1, 0));
+  const way = greatCircle(start, end);
 
   const points = [];
   for (let i = 0; i <= segments; i += 1) {
     const t = i / segments;
-    const vec = slerpUnitVectors(a, b, t);
-    const geo = cartesianToLatLon(vec.x, vec.y, vec.z);
-    const arcBoost = Math.sin(Math.PI * t) * maxAltitude;
-    const alt = startAlt + (endAlt - startAlt) * t + arcBoost;
-
-    points.push({
-      lat: geo.lat,
-      lon: geo.lon,
-      alt,
-    });
+    const point = way(t);
+    points.push({ ...point, alt: point.alt + Math.sin(Math.PI * t) * maxAltitude });
   }
 
   return points;

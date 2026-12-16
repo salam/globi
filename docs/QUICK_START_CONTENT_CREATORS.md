@@ -56,6 +56,8 @@ You can switch language using the locale selector.
 
 ## 2e) Optional sun-position lighting
 - Turn on `Use sun position for sphere lighting` to light the globe from the real-time sun direction.
+- The side of the Earth where it is night is dark and shows the lights of the cities. Labels and markers stay visible there. Maps with their own picture of the Earth (`textureUri`), such as the ready-made examples, have no night side.
+- To show a certain moment instead of now, add `"lightingTimestamp": "2026-12-21T12:00:00Z"` to `planet` in the JSON of your map (in UTC, world time).
 - Turn it off to use the fixed studio light.
 - This setting is saved in scene data as `planet.lightingMode`.
 
@@ -77,6 +79,31 @@ You can switch language using the locale selector.
 - Kilometer scale
 - Changes apply immediately in the globe preview as soon as you toggle/select them.
 - These settings are saved as `scene.viewerUi` and exported with the scene JSON.
+
+## 2h) Show the space station live
+- Add one line to the JSON of your map, next to `"version": 1`: `"live": "iss"`
+- The International Space Station then appears where it is right now, with its path of the last 45 minutes. It moves on the globe and in map view.
+- You don't have to add a marker yourself. The rest of your map stays as it is.
+- The description of the station says when it was at this place, in UTC (world time).
+- You can change the colour or name of the marker `iss-current` and of the path `iss-recent-orbit`. Globi keeps your changes and only updates the position.
+- A saved or exported map also contains the last position, as a still picture with date and time. It shows when there is no connection.
+- Tip: give the saved station a label with its date, for example `"calloutLabel": { "en": "ISS on 16 Dec 2026, 10:48 UTC" }`. Visitors without a connection then see at once how old the position is. As soon as the station is live, its name shows instead.
+- In Studio the station stands still while you edit. It moves on when you close Studio.
+- Good to know: while such a map is open, the browsers of your visitors contact the website `wheretheiss.at` every few minutes to ask for the position. Mention this in your privacy notice if you have one.
+
+## 2i) Choose where the map opens
+- Add the place to look at and the zoom to the JSON of your map: `"camera": { "lat": 47, "lon": 8, "zoom": 1.8 }`
+- Zoom `1` shows the whole globe and `2.7` is as close as the globe goes. Map view can go closer; on a wide screen, the world fills it at about `1.6`.
+- Leave `zoom` out to keep the zoom as it is.
+
+## 2j) Choose when labels show
+- Each marker can have its own `calloutMode`, for example `"calloutMode": "hover"`:
+- `always`: the label is always there. This is what you get if you leave it out.
+- `hover`: the label shows while you point at the marker. Good for maps with many markers.
+- `click`: the label shows when you click the marker, until you click another marker or an empty place.
+- `none`: no label.
+- On phones and tablets, a tap opens `hover` labels too.
+- Where four or more markers are very close together, the globe shows a button such as "5 markers" that opens all their labels. To do without these, add `"calloutCluster": { "enabled": false }` to your map.
 
 ## 2b) Use Inspect mode for instant editing
 - Keep `Inspect mode on click` enabled.

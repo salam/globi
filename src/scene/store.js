@@ -19,6 +19,12 @@ function upsertById(items, item) {
   return copy;
 }
 
+/** The scene with new versions of some items, e.g. `{ markers: [marker] }`. */
+export function withItems(scene, changes) {
+  const lists = Object.entries(changes).map(([key, items]) => [key, items.reduce((list, item) => upsertById(list, item), scene[key])]);
+  return { ...scene, ...Object.fromEntries(lists) };
+}
+
 function hasColor(marker = {}) {
   return typeof marker.color === 'string' && marker.color.trim().length > 0;
 }
@@ -61,6 +67,20 @@ export class SceneStore {
   setProjection(projection) {
     if (!VALID_PROJECTIONS.includes(projection)) return;
     this.#scene = { ...this.#scene, projection };
+  }
+
+  /**
+   * Put in new versions of markers, paths and data sources, or add them. Does not emit
+   * sceneChange: the caller shows them, and nobody has edited the scene.
+   *
+   * @returns {{ markers: object[], paths: object[], dataSources: object[] }} as stored
+   */
+  updateItems(changes) {
+    const { valid, errors, scene } = validateScene(changes);
+    if (!valid) throw new Error(`Invalid items: ${errors.join('; ')}`);
+    const { markers, paths, dataSources } = scene;
+    this.#scene = withItems(this.#scene, { markers, paths, dataSources });
+    return structuredClone({ markers, paths, dataSources });
   }
 
   setPlanet(planetConfig = {}) {

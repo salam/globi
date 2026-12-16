@@ -61,6 +61,7 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] Add day/night texture blending with city lights and Fresnel atmospheric glow.
 - [x] Add spatially anchored callout labels with leader lines (CSS2DRenderer for selectable/accessible text).
 - [x] Add `calloutMode` (always/hover/click/none) and `calloutLabel` (localized) to marker schema.
+- [x] "hover" and "click" labels open at their marker on the globe and the flat map, with a tap on touch screens
 - [x] Load default earth texture at init for proper surface rendering.
 - [x] Add country border outlines from Natural Earth 110m GeoJSON (white line overlay).
 - [x] Add curved ocean and continent labels rendered on the globe surface.
@@ -288,6 +289,15 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] Reset-to-default buttons on each section header (Appearance, Camera, Planet, Viewer UI)
 - [x] License warning when disabling data attribution toggle
 - [x] `legendOpen` viewerUi config option to show the legend panel initially open (default: closed)
+
+## Live Space Station
+
+- [x] Scene field `live: "iss"`, kept by JSON export and import; any other value is an error
+- [x] Current position and recent orbit from wheretheiss.at, every 5 minutes, only while the tab is visible
+- [x] Station and label move along the great circle on the globe and the flat map
+- [x] Filter, camera, map type and the rest of the map stay as they are
+- [x] Still map in Studio, and the recorded position when the service can't be reached
+- [x] Guide, FAQ and AI prompts
 
 ## Story Steps
 

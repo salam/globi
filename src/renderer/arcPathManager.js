@@ -90,6 +90,16 @@ export class ArcPathManager {
     group.add(line);
   }
 
+  /** Gives a path that is drawn already new points. */
+  setPath({ id, points }) {
+    const line = this.#group?.children.find(({ userData }) => userData.kind === 'path' && userData.entityId === id);
+    if (!line) return;
+    line.geometry.dispose();
+    line.geometry = new LineGeometry();
+    line.geometry.setPositions(geoPointsToPositions(densifyPath(points, { maxStepDegrees: 8 })));
+    if (line.material.dashed) line.computeLineDistances();
+  }
+
   /** Returns true if any arc/path is still animating (needs dirty flag) */
   animate() {
     if (!this.#group || !this.#animating) return false;

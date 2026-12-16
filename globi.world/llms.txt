@@ -59,7 +59,7 @@ DOM attributes for discovery: `data-globi-body`, `data-globi-projection`, `data-
 
 ## Scene Schema (JSON)
 
-Top-level fields: version, locale, theme, planet, viewerUi, markers[], paths[], arcs[], regions[], animations[], filters[], dataSources[], projection, surfaceTint, overlayTint, calloutCluster
+Top-level fields: version, locale, theme, planet, viewerUi, markers[], paths[], arcs[], regions[], animations[], filters[], dataSources[], projection, live (only "iss": the space station where it is now), surfaceTint, overlayTint, calloutCluster
 
 Marker: { id, name: {locale: text}, lat, lon, visualType, color, calloutMode, pulse, category, sourceId }
 Path: { id, name, points: [{lat, lon}], color, strokeWidth, dashPattern, animationDuration }

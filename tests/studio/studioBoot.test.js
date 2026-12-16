@@ -202,6 +202,20 @@ describe('Studio app inside the overlay', () => {
       });
     }
 
+    // BUG100b
+    it('leave the view alone when they cancel a drag', () => {
+      const { setScene } = viewer;
+      const views = [];
+      viewer.setScene = (scene, options) => { views.push(options?.keepView); setScene(scene); };
+      viewer.hitTest = () => ({ kind: 'marker', id: 'm1' });
+      touch('down', 1, 100, 100);
+      touch('move', 1, 120, 100);
+      touch('cancel', 1, 120, 100);
+      assert.deepEqual(position(), [52.5, 13.4]);
+      assert.ok(views.length > 1);
+      assert.ok(views.every(Boolean), 'the map would fly to its starting view');
+    });
+
     it('put a dragged arc height back', () => {
       const arc = { id: 'a1', name: { en: 'Arc' }, start: { lat: 0, lon: 0 }, end: { lat: 10, lon: 10 }, maxAltitude: 0.5 };
       viewer.setPreview = () => {};

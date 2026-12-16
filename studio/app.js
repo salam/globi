@@ -211,7 +211,7 @@ export async function boot() {
     onExit: () => {
       editorStore.dispatch({ type: 'setPlayback', state: 'stopped' });
       // Re-apply scene to viewer in case WebGL context was lost during resize
-      if (viewer.setScene) viewer.setScene(scene);
+      showEdited();
     },
   });
 
@@ -239,6 +239,11 @@ export async function boot() {
     undoRedo.push(scene);
   }
 
+  // BUG100: the starting view is for opening a map, an edit leaves the view alone
+  function showEdited() {
+    viewer.setScene?.(scene, { keepView: true });
+  }
+
   let closeProblems = null;
 
   function showProblems(title, intro, problems = []) {
@@ -263,7 +268,7 @@ export async function boot() {
    * Record an edit and show it. Returns false for an edit the scene format
    * refuses: the viewer couldn't show it, so the last good scene stays (BUG54).
    */
-  function pushScene(newScene) {
+  function pushScene(newScene, { isOpened = false } = {}) {
     const { valid, errors } = validateScene(newScene);
     if (!valid) {
       // Callers may have changed the scene in place
@@ -273,7 +278,8 @@ export async function boot() {
       return false;
     }
     recordScene(newScene);
-    if (viewer.setScene) viewer.setScene(scene);
+    if (isOpened) viewer.setScene?.(scene);
+    else showEdited();
     updateUI();
     return true;
   }
@@ -291,7 +297,7 @@ export async function boot() {
       showProblems("Can't open the scene", `The ${sourceName} has these problems:`, errors);
       return;
     }
-    pushScene(opened);
+    pushScene(opened, { isOpened: true });
   }
 
   function updateUI() {
@@ -357,7 +363,7 @@ export async function boot() {
       if (!undoRedo.reset(beforeDrag.history)) return;
       scene = undoRedo.current;
       setDirty(beforeDrag.isDirty);
-      if (viewer.setScene) viewer.setScene(scene);
+      if (viewer.setScene) viewer.setScene(scene, { keepView: true });
       updateUI();
       const [selectedId] = editorStore.getState().selectedIds;
       if (scene.arcs?.some((arc) => arc.id === selectedId)) showArcHandle(selectedId);
@@ -758,12 +764,12 @@ export async function boot() {
       }
       case 'undo': {
         const prev = undoRedo.undo();
-        if (prev) { scene = prev; if (viewer.setScene) viewer.setScene(scene); updateUI(); }
+        if (prev) { scene = prev; showEdited(); updateUI(); }
         break;
       }
       case 'redo': {
         const next = undoRedo.redo();
-        if (next) { scene = next; if (viewer.setScene) viewer.setScene(scene); updateUI(); }
+        if (next) { scene = next; showEdited(); updateUI(); }
         break;
       }
       case 'deleteSelected': {
@@ -1023,7 +1029,7 @@ export async function boot() {
   }
 
   // Initial render — custom element is already defined (awaited at boot start)
-  if (viewer?.setScene) viewer.setScene(scene);
+  if (viewer?.setScene) viewer.setScene(scene, { keepView: Boolean(overlay) });
   // Restore camera: prefer transferred state, fall back to scene initial fields
   const camLat = _initialCameraState?.centerLat ?? scene.initialLat;
   const camLon = _initialCameraState?.centerLon ?? scene.initialLon;

@@ -1,17 +1,18 @@
 import { createEmptyScene } from '../scene/schema.js';
 import { CAPITALS } from './capitals.js';
+import {
+  DS_WHERETHEISS, createIssPath, fetchIssPositions, normalizeIssMarker, toWaypoints,
+} from '../live/iss.js';
 
 const NATURAL_EARTH_CONTINENTS_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_geography_regions_polys.geojson';
 const NATURAL_EARTH_MARINE_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_geography_marine_polys.geojson';
 const NATURAL_EARTH_LAND_URL = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson';
 const ISS_CURRENT_URL = 'https://api.wheretheiss.at/v1/satellites/25544';
-const ISS_POSITIONS_URL = 'https://api.wheretheiss.at/v1/satellites/25544/positions';
 const COUNTRIES_GEOJSON_URL = 'https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson';
 const EARTH_LOW_RES_TEXTURE_URL = '/assets/textures/earth/land_ocean_ice_2048.png';
 
 const DS_WIKIDATA_CAPITALS = Object.freeze({ id: 'wikidata-capitals', name: 'Wikidata', shortName: 'WD', url: 'https://www.wikidata.org/', license: 'CC0', description: 'Free knowledge base — capitals, coordinates, and UN membership (December 2026)' });
 const DS_NATURAL_EARTH = Object.freeze({ id: 'natural-earth', name: 'Natural Earth', shortName: 'NE', url: 'https://www.naturalearthdata.com/', license: 'Public Domain', description: 'Free vector and raster map data at 1:10m, 1:50m, and 1:110m scales, built by volunteers and supported by NACIS' });
-const DS_WHERETHEISS = Object.freeze({ id: 'wheretheiss', name: 'Where the ISS at?', shortName: 'ISS', url: 'https://wheretheiss.at/', description: 'Real-time ISS position, altitude, and velocity via REST API — operated by Linzig, LLC' });
 const DS_GEO_COUNTRIES = Object.freeze({ id: 'geo-countries', name: 'Geo Countries', shortName: 'GC', url: 'https://github.com/datasets/geo-countries', license: 'ODC PDDL', description: 'GeoJSON country boundary polygons derived from Natural Earth via the Datasets project (Open Knowledge Foundation)' });
 const DS_OSINT_VESSELS = Object.freeze({ id: 'osint-vessels', name: 'Naval OSINT Reports', shortName: 'OSINT', url: 'https://nosi.org/', description: 'Curated naval positions from open-source intelligence — NOSI, defense press, and public ship-tracking services' });
 const DS_AIS_FEEDS = Object.freeze({ id: 'ais-feeds', name: 'AISHub', shortName: 'AIS', url: 'https://www.aishub.net/', license: 'Reciprocal sharing', description: 'Community AIS data exchange — free real-time vessel positions via shared receiver network (69k+ vessels, 1.4k+ stations)' });
@@ -320,32 +321,6 @@ export function _resetLandmassCache() {
   _landmassCachePromise = null;
 }
 
-function normalizeIssMarker(current, fetchedAtMs) {
-  const lat = Number(current?.latitude);
-  const lon = Number(current?.longitude);
-  const altKm = Number(current?.altitude);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return null;
-  }
-  const velocityKmh = Number(current?.velocity);
-  return {
-    id: 'iss-current',
-    name: toLocalizedText('International Space Station'),
-    description: toLocalizedText(
-      `Live position${Number.isFinite(velocityKmh) ? `, velocity ${Math.round(velocityKmh)} km/h` : ''}`
-    ),
-    lat,
-    lon,
-    alt: Number.isFinite(altKm) ? Math.max(0, altKm / 6371) : 0.06,
-    visualType: 'dot',
-    category: 'iss',
-    color: '#f5d547',
-    pulse: true,
-    velocityKmh: Number.isFinite(velocityKmh) ? velocityKmh : null,
-    fetchedAtMs: fetchedAtMs ?? Date.now(),
-  };
-}
-
 function formatIsoTimestampFromUnixSeconds(value) {
   const unixSeconds = Number(value);
   if (!Number.isFinite(unixSeconds)) {
@@ -390,50 +365,12 @@ function normalizeIssHistoryMarkers(positions = [], nowUnixSeconds) {
     .filter(Boolean);
 }
 
-function uniqueSortedPositions(positions = []) {
-  const seen = new Set();
-  return positions
-    .filter((entry) => {
-      const timestamp = Number(entry?.timestamp);
-      const lat = Number(entry?.latitude);
-      const lon = Number(entry?.longitude);
-      if (!Number.isFinite(timestamp) || !Number.isFinite(lat) || !Number.isFinite(lon)) {
-        return false;
-      }
-      if (seen.has(timestamp)) {
-        return false;
-      }
-      seen.add(timestamp);
-      return true;
-    })
-    .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
-}
-
-async function fetchIssPositions(fetchImpl, nowUnixSeconds) {
-  const timestamps = [];
-  for (let offsetMinutes = -45; offsetMinutes <= 45; offsetMinutes += 10) {
-    timestamps.push(nowUnixSeconds + offsetMinutes * 60);
-  }
-
-  const query = new URLSearchParams({
-    timestamps: timestamps.join(','),
-    units: 'kilometers',
-  });
-
+/** Positions before and after now, or only earlier ones if the service can't predict. */
+async function fetchIssPositionsAround(fetchImpl, nowUnixSeconds) {
   try {
-    const positions = await safeFetchJson(fetchImpl, `${ISS_POSITIONS_URL}?${query.toString()}`);
-    return uniqueSortedPositions(Array.isArray(positions) ? positions : []);
+    return await fetchIssPositions(fetchImpl, nowUnixSeconds);
   } catch {
-    const fallback = [];
-    for (let offsetMinutes = -90; offsetMinutes <= 0; offsetMinutes += 10) {
-      fallback.push(nowUnixSeconds + offsetMinutes * 60);
-    }
-    const fallbackQuery = new URLSearchParams({
-      timestamps: fallback.join(','),
-      units: 'kilometers',
-    });
-    const positions = await safeFetchJson(fetchImpl, `${ISS_POSITIONS_URL}?${fallbackQuery.toString()}`);
-    return uniqueSortedPositions(Array.isArray(positions) ? positions : []);
+    return fetchIssPositions(fetchImpl, nowUnixSeconds, { from: -90, to: 0 });
   }
 }
 
@@ -736,17 +673,12 @@ export async function loadIssRealtimeExample(options = {}) {
   if (!marker) {
     throw new Error('ISS API did not return a valid current position');
   }
-  marker.sourceId = 'wheretheiss';
-  const positions = await fetchIssPositions(fetchImpl, nowUnixSeconds);
+  marker.fetchedAtMs = nowMs;
+  const positions = await fetchIssPositionsAround(fetchImpl, nowUnixSeconds);
   const historicalMarkers = normalizeIssHistoryMarkers(positions, nowUnixSeconds);
 
   // Build orbit waypoints with timestamps for client-side interpolation
-  const orbitWaypoints = positions.map((entry) => ({
-    lat: Number(entry.latitude),
-    lon: Number(entry.longitude),
-    alt: Math.max(0, Number(entry.altitude) / 6371),
-    timestampMs: Number(entry.timestamp) * 1000,
-  }));
+  const orbitWaypoints = toWaypoints(positions);
   // Insert current position as a waypoint at fetch time
   orbitWaypoints.push({
     lat: marker.lat, lon: marker.lon, alt: marker.alt, timestampMs: nowMs,
@@ -761,14 +693,7 @@ export async function loadIssRealtimeExample(options = {}) {
 
   const paths = [];
   if (pastPoints.length >= 2) {
-    paths.push({
-      id: 'iss-recent-orbit',
-      name: toLocalizedText('ISS Recent Orbit'),
-      points: pastPoints,
-      color: '#f0e442',
-      strokeWidth: 1.6,
-      sourceId: 'wheretheiss',
-    });
+    paths.push(createIssPath(pastPoints));
   }
 
   return {

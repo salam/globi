@@ -398,6 +398,21 @@ export function createBodyMesh(options = {}) {
 }
 
 /**
+ * Draws the Earth with or without its night side. Does nothing for other bodies and for
+ * themes without pictures.
+ *
+ * @param {import('three').Mesh} bodyMesh
+ * @param {boolean} hasNightSide
+ */
+export function setNightSide({ material }, hasNightSide) {
+  if (!material.uniforms.nightTexture) return;
+  const shader = hasNightSide ? EARTH_FRAG_DAY_NIGHT : EARTH_FRAG_DAY_ONLY;
+  if (material.fragmentShader === shader) return;
+  material.fragmentShader = shader;
+  material.needsUpdate = true;
+}
+
+/**
  * Creates a slightly enlarged sphere Mesh used as an atmospheric glow shell
  * around the Earth. Rendered on the BackSide (inside facing out) with
  * Fresnel-based transparency.

@@ -22,6 +22,7 @@ import { createAgentAPI, applyHostAttributes } from '../accessibility/agentInter
 import { exportSceneToJSON } from '../io/json.js';
 import { exportSceneToGeoJSON } from '../io/geojson.js';
 import { exportSceneToOBJ } from '../io/obj.js';
+import { LiveIss, issItems } from '../live/iss.js';
 
 const CONTROL_ICONS = {
   fullscreen: `
@@ -86,13 +87,31 @@ const TEMPLATE = `
       touch-action: pan-y; /* and see #onTouch */
     }
 
-    .controls {
+    .toolbar {
       position: absolute;
       right: 12px;
       top: 12px;
+      max-width: calc(100% - 24px);
       display: flex;
-      gap: 8px;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
       z-index: 10;
+      pointer-events: none;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap; /* BUG91 */
+      max-width: 100%;
+      justify-content: flex-end;
+      gap: 8px;
+      min-height: 34px;
+    }
+
+    .controls > *,
+    .time-filter {
+      pointer-events: auto;
     }
 
     button {
@@ -181,6 +200,10 @@ const TEMPLATE = `
       min-width: 120px;
       max-width: 200px;
       outline: none;
+    }
+    /* Long names leave room for the search in the same line */
+    .marker-filter {
+      max-width: max(170px, calc(100% - 180px));
     }
     .search-input:focus {
       border-color: #5b8dcf;
@@ -468,13 +491,9 @@ const TEMPLATE = `
     }
 
     .time-filter {
-      position: absolute;
-      right: 12px;
-      top: 50px;
       display: flex;
       gap: 6px;
       align-items: center;
-      z-index: 10;
       font-size: 12px;
       color: #cbdcf8;
     }
@@ -654,21 +673,23 @@ const TEMPLATE = `
 
   <div class="stage" part="stage" data-globi-role="viewport"></div>
   <div class="coord-hud"></div>
-  <div class="controls">
-    <input class="search-input" type="search" placeholder="Search markers…" aria-label="Search markers" />
-    <select class="marker-filter filter-hidden" aria-label="Filter markers"></select>
-    <select class="celestial-select"></select>
-    <button class="fullscreen control-button" type="button" data-globi-action="toggleFullscreen"></button>
-    <button class="legend-toggle control-button" type="button" data-globi-action="toggleLegend"></button>
-    <button class="inspect-toggle control-button" type="button" data-globi-action="toggleInspect"></button>
-    <button class="theme-toggle control-button icon-only" type="button" hidden data-globi-action="cycleTheme"></button>
-    <button class="projection-toggle control-button icon-only" type="button" data-globi-action="setProjection"></button>
-  </div>
-  <div class="time-filter filter-hidden">
-    <span>From</span>
-    <input type="date" class="time-from" aria-label="Filter from date" />
-    <span>To</span>
-    <input type="date" class="time-to" aria-label="Filter to date" />
+  <div class="toolbar">
+    <div class="controls">
+      <input class="search-input" type="search" placeholder="Search markers…" aria-label="Search markers" />
+      <select class="marker-filter filter-hidden" aria-label="Filter markers"></select>
+      <select class="celestial-select"></select>
+      <button class="fullscreen control-button" type="button" data-globi-action="toggleFullscreen"></button>
+      <button class="legend-toggle control-button" type="button" data-globi-action="toggleLegend"></button>
+      <button class="inspect-toggle control-button" type="button" data-globi-action="toggleInspect"></button>
+      <button class="theme-toggle control-button icon-only" type="button" hidden data-globi-action="cycleTheme"></button>
+      <button class="projection-toggle control-button icon-only" type="button" data-globi-action="setProjection"></button>
+    </div>
+    <div class="time-filter filter-hidden">
+      <span>From</span>
+      <input type="date" class="time-from" aria-label="Filter from date" />
+      <span>To</span>
+      <input type="date" class="time-to" aria-label="Filter to date" />
+    </div>
   </div>
   <div class="legend" aria-live="polite"></div>
   <div class="loading-indicator" aria-live="polite">
@@ -694,6 +715,8 @@ function dispatchCustomEvent(target, type, detail) {
   }));
 }
 
+const DEFAULT_FLAT_PROJECTION = 'azimuthalEquidistant';
+
 export class GlobiViewerElement extends HTMLElement {
   static get observedAttributes() {
     return ['language', 'planet', 'theme', 'inspect-mode', 'projection', 'loading'];
@@ -715,6 +738,7 @@ export class GlobiViewerElement extends HTMLElement {
   #legendButton;
   #inspectButton;
   #projectionButton;
+  #flatProjection = DEFAULT_FLAT_PROJECTION; // where the button leads to from the globe
   #themeToggleButton;
   #viewerUi = resolveViewerUiConfig();
   #celestialPresets = listCelestialPresets();
@@ -735,12 +759,16 @@ export class GlobiViewerElement extends HTMLElement {
     distance: 0,
     ts: 0,
     travel: 0,
+    pressed: null,
   };
+  // The markers whose "hover" or "click" label is open
+  #openCallouts = { pointed: null, chosen: null };
   #gestureStartZoom = null; // set while Safari reports a trackpad pinch
   #searchInput;
   #searchDebounce = 0;
   #legendItems = new Map();
   #activeSearchIds = null;
+  #usedFilters = new Set(); // 'category', 'dates' and 'search', the last used at the end
   #timeFilterWrap;
   #timeFromInput;
   #timeToInput;
@@ -754,6 +782,10 @@ export class GlobiViewerElement extends HTMLElement {
   #ariaLiveEl = null;
   #describeDebounce = 0;
   #coordHud = null;
+  #liveIss = new LiveIss({
+    record: (track, timeMs) => this.#recordIss(track, timeMs),
+    move: (places) => this.#controller.moveMarkers(places),
+  });
   constructor() {
     super();
     this.#root = this.attachShadow({ mode: 'open' });
@@ -802,7 +834,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#projectionButton.addEventListener('click', () => {
       if (!this.#controller) return;
       const current = this.#controller.getProjection();
-      this.setProjection(current === 'globe' ? 'azimuthalEquidistant' : 'globe');
+      this.setProjection(current === 'globe' ? this.#flatProjection : 'globe');
     });
 
     this.#themeToggleButton.addEventListener('click', () => {
@@ -817,11 +849,16 @@ export class GlobiViewerElement extends HTMLElement {
     });
 
     this.#markerFilterSelect.addEventListener('change', () => {
+      this.#noteFilter('category');
       this.#applyMarkerFilter(this.#markerFilterSelect.value);
     });
 
-    this.#timeFromInput.addEventListener('change', () => this.#applyTimeFilter());
-    this.#timeToInput.addEventListener('change', () => this.#applyTimeFilter());
+    for (const input of [this.#timeFromInput, this.#timeToInput]) {
+      input.addEventListener('change', () => {
+        this.#noteFilter('dates');
+        this.#applyTimeFilter();
+      });
+    }
 
     this.#compass.addEventListener('click', () => {
       if (this.#controller) {
@@ -848,15 +885,18 @@ export class GlobiViewerElement extends HTMLElement {
     this.#stage.addEventListener('mousemove', (event) => this.#onHoverMove(event));
     this.#stage.addEventListener('mouseleave', () => {
       if (this.#coordHud) this.#coordHud.classList.remove('visible');
+      this.#openCallout({ pointed: null });
     });
   }
 
   connectedCallback() {
     this.tabIndex = this.tabIndex >= 0 ? this.tabIndex : 0;
+    const before = this.#controller && { scene: this.exportScene(), camera: this.getCameraState() };
     this.#controller = new GlobeController({
       container: this.#stage,
       locale: this.getAttribute('language') ?? 'en',
     });
+    this.#openCallouts = { pointed: null, chosen: null };
 
     this.#controller.on('sceneChange', (scene) => {
       this.#currentScene = scene;
@@ -864,6 +904,9 @@ export class GlobiViewerElement extends HTMLElement {
       this.#renderLegend(scene);
       this.#renderMarkerFilter(scene);
       this.#renderTimeFilter(scene);
+      this.#usedFilters.delete('category');
+      this.#usedFilters.delete('dates');
+      this.#reapplyFilters(); // the search is still there
       this.#syncCelestialSelection(scene.planet?.id);
       this.#updateProjectionButton();
       this.#updateNavigationHud();
@@ -977,6 +1020,10 @@ export class GlobiViewerElement extends HTMLElement {
         const parsed = typeof sceneAttr === 'string' ? JSON.parse(sceneAttr) : sceneAttr;
         this.setScene(parsed);
       } catch (_) { /* invalid JSON — ignore */ }
+    } else if (before?.scene.live) {
+      // A live map goes on when the viewer is put back into the page
+      this.setScene(before.scene, { keepView: true });
+      this.flyTo({ lat: before.camera.centerLat, lon: before.camera.centerLon }, { zoom: before.camera.zoom });
     }
 
     const observer = new ResizeObserver((entries) => {
@@ -993,6 +1040,7 @@ export class GlobiViewerElement extends HTMLElement {
   disconnectedCallback() {
     window.removeEventListener('hashchange', this.#onHashChange);
     this._resizeObserver?.disconnect();
+    this.#liveIss.stop();
     this.#stopFocusAnimation();
     // The browser won't report the end of touches that were going on
     this.#pointers.clear();
@@ -1102,7 +1150,9 @@ export class GlobiViewerElement extends HTMLElement {
 
   #updateProjectionButton() {
     if (!this.#projectionButton || !this.#controller) return;
-    const isGlobe = this.#controller.getProjection() === 'globe';
+    const projection = this.#controller.getProjection();
+    const isGlobe = projection === 'globe';
+    if (!isGlobe) this.#flatProjection = projection;
     // Use the same icon-injection approach as #setControlButtonLabel – content
     // is our own static SVG markup from CONTROL_ICONS, not user input.
     const iconSvg = isGlobe ? CONTROL_ICONS.projection : CONTROL_ICONS.globe;
@@ -1265,7 +1315,12 @@ export class GlobiViewerElement extends HTMLElement {
     }
   }
 
-  #applyMarkerFilter(value) {
+  #noteFilter(name) {
+    this.#usedFilters.delete(name);
+    this.#usedFilters.add(name);
+  }
+
+  #applyMarkerFilter(value, options) {
     if (!this.#controller) return;
     const scene = this.#currentScene ?? this.#controller.getScene();
     const filters = scene?.filters ?? [];
@@ -1316,7 +1371,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#controller.filterCallouts(matchingIds);
     this.#controller.filterArcs(matchingArcIds);
     this.#controller.filterPaths(matchingPathIds);
-    this.#updateLegendFilter(matchingIds);
+    this.#updateLegendFilter(matchingIds, options);
   }
 
   #renderTimeFilter(scene) {
@@ -1334,7 +1389,7 @@ export class GlobiViewerElement extends HTMLElement {
     this.#timeFilterWrap.classList.remove('filter-hidden');
   }
 
-  #applyTimeFilter() {
+  #applyTimeFilter(options) {
     if (!this.#controller) return;
     const scene = this.#currentScene ?? this.#controller.getScene();
     const markers = scene?.markers ?? [];
@@ -1361,7 +1416,7 @@ export class GlobiViewerElement extends HTMLElement {
 
     this.#controller.filterMarkers(matchingIds);
     this.#controller.filterCallouts(matchingIds);
-    this.#updateLegendFilter(matchingIds);
+    this.#updateLegendFilter(matchingIds, options);
   }
 
   #updateNavigationHud() {
@@ -1463,11 +1518,21 @@ export class GlobiViewerElement extends HTMLElement {
     this.#attributionManager.update(scene, projectFn, canvasRect);
   }
 
+  #searchMarkers(scene, q) {
+    const locale = scene?.locale ?? 'en';
+    return shownEntities(scene?.markers).filter((m) => {
+      const name = (m.name?.[locale] ?? m.name?.en ?? '').toLowerCase();
+      const desc = (m.description?.[locale] ?? m.description?.en ?? '').toLowerCase();
+      const id = (m.id ?? '').toLowerCase();
+      return name.includes(q) || desc.includes(q) || id.includes(q);
+    });
+  }
+
   #onSearch(query) {
     if (!this.#controller) return;
     const scene = this.#currentScene ?? this.#controller.getScene();
-    const markers = shownEntities(scene?.markers);
     const q = (query ?? '').trim().toLowerCase();
+    this.#noteFilter('search');
 
     if (!q) {
       // Reset: show all callouts and legend items
@@ -1478,14 +1543,7 @@ export class GlobiViewerElement extends HTMLElement {
       return;
     }
 
-    const matches = markers.filter((m) => {
-      const locale = scene.locale ?? 'en';
-      const name = (m.name?.[locale] ?? m.name?.en ?? '').toLowerCase();
-      const desc = (m.description?.[locale] ?? m.description?.en ?? '').toLowerCase();
-      const id = (m.id ?? '').toLowerCase();
-      return name.includes(q) || desc.includes(q) || id.includes(q);
-    });
-
+    const matches = this.#searchMarkers(scene, q);
     const matchIds = matches.map((m) => m.id);
     this.#activeSearchIds = matchIds;
     this.#controller.filterCallouts(matchIds);
@@ -1498,7 +1556,7 @@ export class GlobiViewerElement extends HTMLElement {
     }
   }
 
-  #updateLegendFilter(matchingIds) {
+  #updateLegendFilter(matchingIds, { scroll = true } = {}) {
     if (!matchingIds) {
       // Reset all legend items to full opacity and normal weight
       for (const [, row] of this.#legendItems) {
@@ -1516,7 +1574,7 @@ export class GlobiViewerElement extends HTMLElement {
       if (match && !firstMatch) firstMatch = row;
     }
     // Scroll legend to first matching item
-    if (firstMatch && this.#legend) {
+    if (scroll && firstMatch && this.#legend) {
       firstMatch.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }
@@ -1599,10 +1657,9 @@ export class GlobiViewerElement extends HTMLElement {
         zoom = startZoom + (targetZoom - startZoom) * t;
       }
 
-      this.#controller.flyTo(
-        { lat: next.lat, lon: next.lon },
-        { zoom }
-      );
+      // The flat map only changes its zoom for a target that has one
+      const place = { lat: next.lat, lon: next.lon };
+      this.#controller.flyTo(target?.zoom != null ? { ...place, zoom } : place, { zoom });
       this.#updateNavigationHud();
 
       if (t >= 1) {
@@ -1660,8 +1717,10 @@ export class GlobiViewerElement extends HTMLElement {
 
         row.append(symbolNode, labelNode);
         row.addEventListener('click', () => {
-          this.#animateFocusTo({ lat: marker.lat, lon: marker.lon }, { durationMs: 800 });
-          dispatchCustomEvent(this, 'markerClick', marker);
+          // The space station has moved since
+          const current = this.#currentScene.markers.find(({ id }) => id === marker.id) ?? marker;
+          this.#animateFocusTo({ lat: current.lat, lon: current.lon }, { durationMs: 800 });
+          dispatchCustomEvent(this, 'markerClick', current);
           this.#peekLegendItem(marker.id);
         });
         this.#legend.appendChild(row);
@@ -1746,10 +1805,17 @@ export class GlobiViewerElement extends HTMLElement {
     const isPinch = this.#pointers.size > 1;
     // A pinch is never a click, however little the fingers move
     this.#drag.travel = isPinch ? Infinity : 0;
+    this.#drag.pressed = event.target.closest?.('.globe-callout-label, .globe-callout-badge')?.dataset ?? null;
 
     this.#grab();
     this.#drag.undecided = event.pointerType === 'touch' && !isPinch && !this.#drag.active && canPageScroll(this);
-    if (!this.#drag.undecided) this.#startDrag();
+    if (this.#drag.undecided) {
+      // A camera flight goes on, so a tap has to remember what it was aimed at
+      this.#drag.target = this.#controller.hitTest(event.clientX, event.clientY);
+      this.#drag.marker = this.#controller.markerAt(event.clientX, event.clientY);
+    } else {
+      this.#startDrag();
+    }
     this.#stage.setPointerCapture?.(event.pointerId);
   }
 
@@ -1772,6 +1838,8 @@ export class GlobiViewerElement extends HTMLElement {
    * the globe (touch-action: pan-y). Two fingers always belong to the globe.
    */
   #onTouch(event) {
+    // The browser doesn't scroll while another finger rests beside the globe
+    if (event.touches.length > 1 && this.#drag.undecided) this.#startDrag();
     // Not the first touchstart: without it, labels would get no click
     if (event.touches.length > 1 || (event.type === 'touchmove' && !this.#drag.undecided)) event.preventDefault();
   }
@@ -1859,7 +1927,12 @@ export class GlobiViewerElement extends HTMLElement {
   #onHoverMove(event) {
     if (this.#drag.active || !this.#controller) return;
     const hit = this.#controller.hitTest(event.clientX, event.clientY);
-    this.#stage.style.cursor = hit ? 'pointer' : '';
+    // Looking for the marker takes time, so only where a label waits for the mouse
+    const waits = this.#currentScene.markers.some(({ calloutMode }) => calloutMode === 'hover');
+    const marker = waits ? this.#controller.markerAt(event.clientX, event.clientY) : null;
+    const pointed = marker?.calloutMode === 'hover' ? marker.id : null;
+    this.#openCallout({ pointed });
+    this.#stage.style.cursor = hit || pointed ? 'pointer' : '';
 
     if (this.#coordHud) {
       const latLon = this.#controller.screenToLatLon(event.clientX, event.clientY);
@@ -1885,6 +1958,29 @@ export class GlobiViewerElement extends HTMLElement {
     this.#controller.panBy(-dx * coefficient, dy * coefficient);
   }
 
+  /**
+   * A click on a marker or its label opens it, if it waits for one. Any other click closes it.
+   * An undecided tap counts where it began, as the map may have moved on since.
+   */
+  #chooseCallout(event, undecided) {
+    const { clusterId, markerId } = this.#drag.pressed ?? {};
+    if (clusterId) return; // the button of a group
+    const marker = markerId
+      ? this.#currentScene.markers.find(({ id }) => id === markerId)
+      : undecided ? this.#drag.marker : this.#controller.markerAt(event.clientX, event.clientY);
+    const mode = marker?.calloutMode;
+    // A finger can't point without touching, so a tap also opens "hover" labels. A pen acts the same.
+    const opens = mode === 'click' || (mode === 'hover' && event.pointerType !== 'mouse');
+    this.#openCallout({ chosen: opens ? marker.id : null });
+  }
+
+  #openCallout(change) {
+    const before = Object.values(this.#openCallouts);
+    Object.assign(this.#openCallouts, change);
+    const now = Object.values(this.#openCallouts);
+    if (now.some((id, i) => id !== before[i])) this.#controller.setOpenCallouts(now.filter(Boolean));
+  }
+
   #onPointerUp(event) {
     if (!this.#pointers.delete(event.pointerId)) {
       return;
@@ -1895,6 +1991,7 @@ export class GlobiViewerElement extends HTMLElement {
       this.#grab();
       return;
     }
+    const { undecided, target } = this.#drag;
     if (this.#drag.active) {
       this.#drag.active = false;
       this.#controller.endDrag();
@@ -1906,9 +2003,10 @@ export class GlobiViewerElement extends HTMLElement {
     this.#stage.style.cursor = '';
 
     const isClick = event.type !== 'pointercancel' && this.#drag.travel < 6;
+    if (isClick && event.button === 0) this.#chooseCallout(event, undecided);
     if (isClick) {
       this.#stopFocusAnimation();
-      const hit = this.inspectAt(event.clientX, event.clientY);
+      const hit = undecided ? this.#inspect(target) : this.inspectAt(event.clientX, event.clientY);
       if (hit || this.#inspectMode) return;
     }
     if (isClick && this.#attributionManager.isPanelOpen()) {
@@ -2230,7 +2328,10 @@ export class GlobiViewerElement extends HTMLElement {
   }
 
   inspectAt(clientX, clientY) {
-    const hit = this.#controller?.hitTest(clientX, clientY) ?? null;
+    return this.#inspect(this.#controller?.hitTest(clientX, clientY) ?? null);
+  }
+
+  #inspect(hit) {
     dispatchCustomEvent(this, 'inspectSelect', hit);
     if (hit?.kind === 'marker') {
       dispatchCustomEvent(this, 'markerClick', hit.entity);
@@ -2250,21 +2351,74 @@ export class GlobiViewerElement extends HTMLElement {
     }
   }
 
-  setScene(scene) {
+  /**
+   * Shows a map.
+   *
+   * @param {object} scene
+   * @param {object} [options]
+   * @param {boolean} [options.keepView] - for changes of the map on show: leaves the camera
+   *   alone, and the flat map that the button leads to
+   * @returns {object} the scene as stored
+   */
+  setScene(scene, { keepView = false } = {}) {
     this.#sceneLoadedFired = false;
     const result = this.#controller.setScene(scene);
+    if (!keepView && result.projection === 'globe') this.#flatProjection = DEFAULT_FLAT_PROJECTION; // BUG104
     this.#syncCelestialSelection(result.planet?.id);
     this.#updateHudTint(scene);
     // Apply initial camera position if provided
-    if (scene.camera && Number.isFinite(scene.camera.lat) && Number.isFinite(scene.camera.lon)) {
+    const { lat, lon, zoom } = (!keepView && scene.camera) || {};
+    const hasPlace = Number.isFinite(lat) && Number.isFinite(lon);
+    const hasZoom = Number.isFinite(zoom);
+    if (hasPlace || hasZoom) {
+      const { centerLat, centerLon } = this.getCameraState();
       this.flyTo(
-        { lat: scene.camera.lat, lon: scene.camera.lon },
+        { ...(hasPlace ? { lat, lon } : { lat: centerLat, lon: centerLon }), ...(hasZoom ? { zoom } : {}) },
         { durationMs: 1200, zoomArc: true }
       );
     }
+    this.#followIss(result);
     this.#hasScene = true;
     this.#openStudioFromAddress();
     return result;
+  }
+
+  // Studio shows a still map: live positions would look like edits and get in their way
+  #followIss(scene) {
+    this.#liveIss.stop();
+    if (scene.live === 'iss' && this.isConnected && !this.closest('#studio')) this.#liveIss.start();
+  }
+
+  #recordIss(track, timeMs) {
+    const before = this.#currentScene;
+    const { scene, redrawn } = this.#controller.updateItems(issItems(before, track, timeMs));
+    this.#currentScene = scene;
+    if (scene.dataSources.length > before.dataSources.length) this.#updateAttribution(scene);
+    if (!redrawn) return;
+    this.#renderLegend(scene);
+    applyHostAttributes(this, scene, this.#viewStateQuery);
+    this.#reapplyFilters();
+  }
+
+  // Puts the filters and the search of the reader back on a map that was drawn again, in
+  // the order in which they were used, as the last one wins. Without scrolling, as the
+  // reader did nothing just now.
+  #reapplyFilters() {
+    // The globe starts without filters when it is drawn; the flat map keeps the last ones
+    if (this.#controller.getProjection() !== 'globe') {
+      for (const filter of ['filterMarkers', 'filterCallouts', 'filterArcs', 'filterPaths']) this.#controller[filter](null);
+    }
+    const options = { scroll: false };
+    for (const name of this.#usedFilters) {
+      if (name === 'category') this.#applyMarkerFilter(this.#markerFilterSelect.value, options);
+      if (name === 'dates') this.#applyTimeFilter(options);
+      if (name === 'search') {
+        const query = this.#searchInput.value.trim().toLowerCase();
+        this.#activeSearchIds = query ? this.#searchMarkers(this.#currentScene, query).map(({ id }) => id) : null;
+        this.#controller.filterCallouts(this.#activeSearchIds);
+        this.#updateLegendFilter(this.#activeSearchIds, options);
+      }
+    }
   }
 
   setStudioOptions(opts) {
@@ -2312,6 +2466,8 @@ export class GlobiViewerElement extends HTMLElement {
 
   setProjection(projection) {
     this.#controller.setProjection(projection);
+    // The map that takes over doesn't know the reader's choices yet (BUG103)
+    this.#reapplyFilters();
     this.#updateProjectionButton();
     dispatchCustomEvent(this, 'projectionChange', projection);
   }
