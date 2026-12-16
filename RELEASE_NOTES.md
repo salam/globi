@@ -9,6 +9,7 @@
 * A map now opens at the zoom you set for its start (`camera.zoom`), not only at the right place
 * Marker labels can now wait until you need them: set to "hover" they show when you point at the marker, set to "click" when you click it. On phones and tablets, a tap opens both. This works on the globe and in map view
 * Searching or filtering no longer opens labels that should stay closed
+* Maps of the Earth with sunlight now show day and night where they really are. Before, the wrong side of the planet was lit, so every such map looks different now
 
 ## Version 1.0.12 (Wed, Dec 16 07:21)
 
