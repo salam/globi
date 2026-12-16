@@ -16,7 +16,7 @@ function open(t, scene, zoomBefore) {
   return [centerLat, centerLon, zoom].map((value) => Number(value.toFixed(6)));
 }
 
-// BUG93: the starting zoom was ignored
+// BUG102: the starting zoom was ignored
 for (const projection of ['globe', 'equirectangular']) {
   test(`a map opens at its starting zoom (${projection})`, (t) => {
     assert.deepEqual(open(t, { projection, camera: { lat: 47, lon: 8, zoom: 2.2 } }), [47, 8, 2.2]);
