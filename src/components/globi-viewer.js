@@ -82,13 +82,30 @@ const TEMPLATE = `
       inset: 0;
     }
 
-    .controls {
+    .toolbar {
       position: absolute;
       right: 12px;
       top: 12px;
+      max-width: calc(100% - 24px);
       display: flex;
-      gap: 8px;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
       z-index: 10;
+      pointer-events: none;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap; /* BUG91 */
+      justify-content: flex-end;
+      gap: 8px;
+      min-height: 34px;
+    }
+
+    .controls > *,
+    .time-filter {
+      pointer-events: auto;
     }
 
     button {
@@ -177,6 +194,10 @@ const TEMPLATE = `
       min-width: 120px;
       max-width: 200px;
       outline: none;
+    }
+    /* Long names leave room for the search in the same line */
+    .marker-filter {
+      max-width: max(170px, calc(100% - 180px));
     }
     .search-input:focus {
       border-color: #5b8dcf;
@@ -464,13 +485,9 @@ const TEMPLATE = `
     }
 
     .time-filter {
-      position: absolute;
-      right: 12px;
-      top: 50px;
       display: flex;
       gap: 6px;
       align-items: center;
-      z-index: 10;
       font-size: 12px;
       color: #cbdcf8;
     }
@@ -650,21 +667,23 @@ const TEMPLATE = `
 
   <div class="stage" part="stage" data-globi-role="viewport"></div>
   <div class="coord-hud"></div>
-  <div class="controls">
-    <input class="search-input" type="search" placeholder="Search markers…" aria-label="Search markers" />
-    <select class="marker-filter filter-hidden" aria-label="Filter markers"></select>
-    <select class="celestial-select"></select>
-    <button class="fullscreen control-button" type="button" data-globi-action="toggleFullscreen"></button>
-    <button class="legend-toggle control-button" type="button" data-globi-action="toggleLegend"></button>
-    <button class="inspect-toggle control-button" type="button" data-globi-action="toggleInspect"></button>
-    <button class="theme-toggle control-button icon-only" type="button" hidden data-globi-action="cycleTheme"></button>
-    <button class="projection-toggle control-button icon-only" type="button" data-globi-action="setProjection"></button>
-  </div>
-  <div class="time-filter filter-hidden">
-    <span>From</span>
-    <input type="date" class="time-from" aria-label="Filter from date" />
-    <span>To</span>
-    <input type="date" class="time-to" aria-label="Filter to date" />
+  <div class="toolbar">
+    <div class="controls">
+      <input class="search-input" type="search" placeholder="Search markers…" aria-label="Search markers" />
+      <select class="marker-filter filter-hidden" aria-label="Filter markers"></select>
+      <select class="celestial-select"></select>
+      <button class="fullscreen control-button" type="button" data-globi-action="toggleFullscreen"></button>
+      <button class="legend-toggle control-button" type="button" data-globi-action="toggleLegend"></button>
+      <button class="inspect-toggle control-button" type="button" data-globi-action="toggleInspect"></button>
+      <button class="theme-toggle control-button icon-only" type="button" hidden data-globi-action="cycleTheme"></button>
+      <button class="projection-toggle control-button icon-only" type="button" data-globi-action="setProjection"></button>
+    </div>
+    <div class="time-filter filter-hidden">
+      <span>From</span>
+      <input type="date" class="time-from" aria-label="Filter from date" />
+      <span>To</span>
+      <input type="date" class="time-to" aria-label="Filter to date" />
+    </div>
   </div>
   <div class="legend" aria-live="polite"></div>
   <div class="loading-indicator" aria-live="polite">
