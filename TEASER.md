@@ -4,7 +4,7 @@
 
 **Creator.** Matthias
 **Repo.** https://github.com/salam/globi
-**Live.** https://globi.world/ · editor at https://globi.world/editor/
+**Live.** https://globi.world/ · Example Playground at https://globi.world/editor/
 **License.** MIT · **Stack.** Web Components + WebGL (Three.js) + esbuild, zero runtime framework.
 
 ## What it is

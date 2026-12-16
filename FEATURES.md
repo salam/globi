@@ -157,7 +157,8 @@ Derived from `docs/PRD for Spherical Earth Model.md`.
 - [x] Support looping/non-looping animation playback.
 - [ ] Emit animation lifecycle events (`start`, `tick`, `complete`).
 
-## Editor App
+## Example Playground (formerly Editor App)
+- [x] Rename the page at `/editor/` to "Example Playground" (same address), including all links to it in seven languages.
 - [x] Create WYSIWYG editor shell with globe preview integration.
 - [x] Add forms for markers, arcs, paths, and regions.
 - [x] Add loadable example scenes (capitals, continents+seas, ISS live, and open-source conflict/carrier context presets).

@@ -55,7 +55,7 @@ Drop a single HTML tag into any page, feed it a JSON scene, and you get a fully 
 git clone https://github.com/salam/globi.git
 cd globi
 npm install
-npm run serve:editor    # opens editor at http://localhost:4173/editor/
+npm run serve:editor    # opens the Example Playground at http://localhost:4173/editor/
 ```
 
 ### Build for Production
@@ -157,8 +157,8 @@ Everything is driven by a simple JSON format:
 - OBJ mesh export
 - USDZ export (placeholder)
 
-### WYSIWYG Editor
-An included editor at `editor/index.html` lets you build scenes visually — add markers, paths, arcs, and regions with live preview. Includes geocoding via OpenStreetMap Nominatim.
+### Example Playground
+The Example Playground at `editor/index.html` lets you load examples and build scenes visually — add markers, paths, arcs, and regions with live preview. Includes geocoding via OpenStreetMap Nominatim.
 
 ### Internationalization
 Built-in support for English, German, French, and Italian. Marker names and descriptions can be localized per-locale.
@@ -210,11 +210,11 @@ Built-in support for English, German, French, and Italian. Marker names and desc
 | | Multi-Instance | `window.globiAll` tracks all viewer instances; ownership transfers automatically |
 | **Internationalization** | Locales | Built-in dictionaries for English, German, French, and Italian |
 | | Content Localization | Marker `name` and `description` fields support per-locale values |
-| **Editor** | WYSIWYG Editor | Visual scene builder with live globe preview — add/edit markers, arcs, paths, and regions |
+| **Example Playground** | Visual Editing | Visual scene builder with live globe preview — add/edit markers, arcs, paths, and regions |
 | | Geocoding | Place-name search via OpenStreetMap Nominatim to drop marker pins |
 | | Inspect Panel | Click any entity on the globe to edit its properties inline |
 | | Example Loader | 14 ready-to-use example scenes loadable from a dropdown |
-| | Viewer UI Controls | Editor panel to configure which viewer controls are visible and whether buttons use icons or text |
+| | Viewer UI Controls | Playground panel to configure which viewer controls are visible and whether buttons use icons or text |
 
 ## Architecture
 
@@ -231,7 +231,7 @@ src/
   examples/       Built-in example scene loaders
   security/       HTML sanitization
 
-editor/           WYSIWYG editor application
+editor/           Example Playground (load and change examples)
 examples/         Standalone embeddable example pages
 tools/            Build scripts and utilities
 docs/             User-facing guides and FAQ
@@ -274,7 +274,7 @@ npm test                 # run unit tests
 npm run lint             # run linter
 npm run check            # lint + test
 npm run build            # bundle for production
-npm run serve:editor     # start local editor server
+npm run serve:editor     # start the Example Playground locally
 ```
 
 ### Running Examples Locally

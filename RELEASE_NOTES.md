@@ -11,6 +11,7 @@
 * Community: private globes can only be remixed by their author
 * Community: new people can now sign up by entering their email address and the code they receive
 * Community: globe pages are protected against harmful code hidden in titles or links
+* The editor page on globi.world is now called "Example Playground"; its address stays the same
 
 ## Version 1.0.11 (Tue, Dec 15 19:38)
 

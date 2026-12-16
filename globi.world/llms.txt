@@ -77,6 +77,6 @@ Globi is completely free and open-source under the MIT license. No API keys, no 
 - CDN: https://unpkg.com/globi-viewer/dist/globi.min.js
 - GitHub: https://github.com/salam/globi
 - Sponsor: https://github.com/sponsors/salam
-- Editor: https://globi.world/editor/
+- Example Playground: https://globi.world/editor/
 - Examples: https://globi.world/examples/
 - License: MIT

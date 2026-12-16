@@ -2,7 +2,7 @@
 
 This guide is for people who create map stories and educational scenes.
 
-## 1) Start the editor
+## 1) Start the Example Playground
 From the project root:
 
 ```bash
@@ -66,7 +66,7 @@ You can switch language using the locale selector.
 - Initial framing leaves a small UI margin: planet diameter starts at about 90% of the available stage size.
 
 ## 2g) Configure the viewer controls
-- Open `Viewer UI` in the editor.
+- Open `Viewer UI` in the Example Playground.
 - Choose `Button labels` as `Text` or `Icons`.
 - Toggle which on-globe controls are visible:
 - Body selector
