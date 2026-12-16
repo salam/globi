@@ -111,6 +111,7 @@ For more advanced editing, use Globi Studio — a Figma-style WYSIWYG editor wit
 - Or open `studio/index.html` directly
 - Studio includes tools for placing markers, drawing arcs/paths/regions, freehand drawing, and animating with keyframes
 - Drag a marker to move it
+- Press **G** to open or close the list of everything on your map. It also opens for a moment when you select something
 - Select an arc and drag its orange handle up or down to make the arc higher or flatter
 - With nothing selected, the panel on the right shows the current zoom and position. Click a value to make it the starting view
 - Closing Studio asks first if you have unsaved changes. If you discard them, your original globe comes back
